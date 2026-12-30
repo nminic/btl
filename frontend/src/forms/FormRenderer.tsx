@@ -33,7 +33,9 @@ import type {
 } from './types'
 import { CountryOptions } from './CountryOptions'
 import { DatePicker } from './DatePicker'
+import { ProofFields } from './ProofFields'
 import { TimeField } from './TimeField'
+import { TimeRow, type AboutTheTime } from './TimeRow'
 import { theOneNamedExactly } from './exactName'
 import { PlaceField } from './PlaceField'
 import { Suggesting } from './Suggesting'
@@ -47,9 +49,6 @@ import {
   validateForm,
 } from './validate'
 import './FormRenderer.css'
-import './timeParts.css'
-import { SYMBOL } from '../app/actionSymbol'
-import { ActionButton } from '../components/ActionButton'
 
 type Props = {
   form: FormDef
@@ -349,6 +348,22 @@ type Props = {
    * is a form that has taken the page away from whoever opened it.
    */
   openAt?: string
+  /**
+   * What the screen knows about the time of a result, on a form whose time is typed in three boxes (`partOfATime`): the
+   * length its pace is worked out over, and what is said under the boxes (`TimeRow.tsx`).
+   */
+  aboutTheTime?: AboutTheTime
+  /**
+   * ONE LINE IN PLACE OF THE FIELDS A CHOSEN ENTRY FILLED, on the one form that has it (owner, 30.12.2026, of „Unos
+   * rezultata": the chosen race is one line with its name, day and length and the button „Promeni", in place of the four
+   * locked fields).
+   *
+   * While the list of `field` has an entry chosen, what the entry holds is not drawn, nor is `field` itself nor any of
+   * `hides`; `draw` stands there instead and is handed what „Promeni" does, which is exactly what changing the name by hand
+   * does: the link breaks and what it filled is emptied. Every field is still on the form and still asked about, and where
+   * one of them is refused the fields come back, so a refusal is never about something nobody can see.
+   */
+  chosen?: { field: string; hides: readonly string[]; draw: (values: FormValues, change: () => void) => ReactNode }
 }
 
 /** Whether what is wrong about a place is the country rather than the town. */
@@ -385,7 +400,15 @@ function holds(value: string | boolean | undefined): boolean {
  * refuses a separator (`types.ts`, `integer`): a keyboard that offers one is a keyboard that
  * invites the refusal.
  */
-function boxFor(field: FieldDef): { type: string; inputMode: 'decimal' | 'numeric' | undefined } {
+function boxFor(field: FieldDef): {
+  type: string
+  inputMode: 'decimal' | 'numeric' | 'url' | undefined
+  placeholder?: string
+} {
+  if (field.address === true) {
+    return { type: 'text', inputMode: 'url', placeholder: 'https://' }
+  }
+
   if (field.type !== 'number') {
     return { type: field.type, inputMode: undefined }
   }
@@ -569,13 +592,6 @@ const Field = memo(function Field({
   }
 }) {
   const { locale, t } = useI18n()
-  /* How many times the picture has been thrown away, which is the whole of what
-     this counts. A file input holds its own copy of what was chosen and nothing
-     but the browser may write to it, so emptying our value leaves the name of
-     the file standing beside an empty field. Drawn again under a new key, the
-     browser builds a new box and its copy goes with the old one. */
-  const [cleared, setCleared] = useState(0)
-  const putBack = useRef(false)
   const change = useCallback(
     (next: string | boolean) => {
       /* A locked control stays reachable, so it can still be pressed; what it must
@@ -889,7 +905,7 @@ const Field = memo(function Field({
        is as many columns as it names, and the stylesheet knows only two and three
        (`FieldDef.span`). */
     <div
-      className={`field${field.type === 'place' ? ' field--place' : ''}${
+      className={`field${field.type === 'place' ? ' field--place' : ''}${field.together === true ? ' field--together' : ''}${
         field.span === 2 ? ' field--wide' : field.span === 3 ? ' field--full' : ''
       }`}
     >
@@ -929,52 +945,17 @@ const Field = memo(function Field({
       )}
 
       {field.type === 'photo' && (
-        /* The box and, once there is something in it, the way out of it (owner,
-           23.08.2026: „Slika treba da ima dugme Obrisi na kraju reda, jer
-           trenutno ne mogu da odustanem od slanja slike"). Drawn only where there
-           is a picture, because a button that undoes nothing is a button that
-           says something was done. */
-        <span className="field__photo">
-          <input
-            {...shared}
-            key={cleared}
-            ref={(node) => {
-              if (node !== null && putBack.current) {
-                putBack.current = false
-                node.focus()
-              }
-            }}
-            type="file"
-            accept="image/*"
-            onChange={(e) => {
-              const file = e.target.files?.[0] ?? null
+        <input
+          {...shared}
+          type="file"
+          accept="image/*"
+          onChange={(e) => {
+            const file = e.target.files?.[0] ?? null
 
-              change(file?.name ?? '')
-              onPicture?.(file)
-            }}
-          />
-
-          {String(value) !== '' && (
-            <ActionButton
-              symbol={SYMBOL.cross}
-              word={t('form.clearPhoto')}
-              className="button button--secondary button--compact field__clear"
-              onClick={() => {
-                /* The box is remounted in the same stroke (`key` above) and the
-                   button itself stops being drawn, so the cursor would fall to the
-                   document and a screen reader would read that as leaving the form
-                   (WCAG 2.2 SC 2.4.3). Measured on 23.08.2026: after the press,
-                   `document.activeElement` was `<body>`. It goes back onto the box
-                   the button just emptied, which is what the reader was working
-                   on. */
-                putBack.current = true
-                setCleared((was) => was + 1)
-                change('')
-                onPicture?.(null)
-              }}
-            />
-          )}
-        </span>
+            change(file?.name ?? '')
+            onPicture?.(file)
+          }}
+        />
       )}
 
       {field.type === 'select' && (
@@ -1019,6 +1000,7 @@ const Field = memo(function Field({
           {...shared}
           value={String(value)}
           maxLength={field.maxLength}
+          lines={field.lines}
           leftId={leftId}
           onChange={change}
         />
@@ -1113,12 +1095,7 @@ const Field = memo(function Field({
           field.type === 'email' ||
           field.type === 'password' ||
           field.type === 'number') &&
-        (field.partOfATime !== true ? (
-          typedInto
-        ) : (
-          /* One of the three boxes of the time of a result, which stand in one frame (`timeParts.css`). */
-          <span className="timeparts__one">{typedInto}</span>
-        ))}
+        typedInto}
 
       {error !== undefined && (
         <p className="field__error" id={errorId}>
@@ -1157,6 +1134,8 @@ export function FormRenderer({
   alsoRefuses,
   steps,
   onPicture,
+  aboutTheTime,
+  chosen,
 }: Props) {
   const { t } = useI18n()
   const [values, setValues] = useState<FormValues>(() => ({ ...emptyValues(form), ...initial }))
@@ -1234,7 +1213,19 @@ export function FormRenderer({
     }
 
     owed.current = false
-    sheet.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    /* Or the first of the buttons that open a proof, where none was given and no field of it is open: that is the place to
+       fill, and it is a button and not a control that can be marked wrong (`ProofFields.tsx`). */
+    sheet.current?.querySelector<HTMLElement>('[aria-invalid="true"], .proof--missing button')?.focus()
+  })
+
+  /** Where the cursor goes once an entry was chosen or let go, because the box it stood in is gone with the draw. */
+  const goesTo = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (goesTo.current !== null) {
+      sheet.current?.querySelector<HTMLElement>(goesTo.current)?.focus()
+      goesTo.current = null
+    }
   })
   /* The fields that were filled from a chosen entry, and are therefore not this
      reader's to change. Names and not a flag per field, because what is locked is
@@ -1605,6 +1596,32 @@ export function FormRenderer({
     [],
   )
 
+  /** Several fields that are one answer, written in one stroke, with what was said about any of them. */
+  const writeTogether = (written: Record<string, string>) => {
+    setValues((current) => ({ ...current, ...written }))
+    setErrors(without(Object.keys(written)))
+  }
+
+  /** One field as this form draws it. */
+  const fieldOf = (field: FieldDef, value: string | boolean, error: FieldError | undefined, saidBy?: string) => (
+    <Field
+      key={field.name}
+      field={field}
+      value={value}
+      beside={String(filled.country ?? '')}
+      error={error}
+      choices={optionsFor(field, options)}
+      onChange={handleChange}
+      onPicture={field.type === 'photo' ? onPicture : undefined}
+      open={field.name === openAt}
+      locked={locked.includes(field.name) || fixed.includes(field.name)}
+      saidBy={fixed.includes(field.name) ? fixedSaidBy : saidBy}
+      unmarked={(fixedUnmarked && fixed.includes(field.name)) || field.noOptionalWord === true}
+      steps={field.type === 'date' ? steps : undefined}
+      suggesting={suggestingOn(field)}
+    />
+  )
+
   /**
    * The list a field is typed against, and what typing and choosing do to the
    * form around it.
@@ -1614,7 +1631,7 @@ export function FormRenderer({
    * the memoised `handleChange` and is drawn again only when its own value
    * changes, which is what keeps a form of twelve hundred options usable.
    */
-  function suggestingOn(field: FieldDef) {
+  function suggestingOn(field: { name: string }) {
     const given = suggests[field.name]
 
     if (given === undefined) {
@@ -1655,6 +1672,10 @@ export function FormRenderer({
         ...unlinked([field.name, ...followers]),
         [field.name]: { filled: Object.keys(one.fills), held: one.holds ?? Object.keys(one.fills) },
       })
+
+      if (field.name === chosen?.field) {
+        goesTo.current = '.form__chosen ~ * :is(input, select, textarea)'
+      }
     }
 
     return {
@@ -1700,6 +1721,20 @@ export function FormRenderer({
     }
   }
 
+  /* What stands behind the one line of a chosen entry (`chosen`), or nothing where the fields themselves are drawn. */
+  const behind =
+    chosen === undefined
+      ? []
+      : Object.entries(led)
+          .filter(([name]) => name === chosen.field)
+          .flatMap(([name, { held: fromTheEntry }]) => [name, ...chosen.hides, ...fromTheEntry])
+  const covered = behind.some((name) => shown[name] !== undefined) ? [] : behind
+
+  function letGoOfTheChosen(field: string) {
+    suggestingOn({ name: field })?.onType('')
+    goesTo.current = `#field-${field}`
+  }
+
   /* The form is named after its own heading, so it is a region a screen reader
    * can be taken to and land in, rather than a run of fields in the page. */
   return (
@@ -1740,10 +1775,11 @@ export function FormRenderer({
          WHAT IS LEFT IS THE ONE SENTENCE THAT HAS NO FIELD TO STAND BESIDE. What
          `alsoRefuses` answers for is the form as a whole, and what it names is the
          table below it rather than any box on it, so there is no field-level place it
-         could be moved to and no address it could be led to. Three screens say
-         something here - `pages/member/NewResult.tsx`, `pages/event/ReportResult.tsx`
-         and `pages/admin/AdminEvents.tsx` - and taken away with the list, all three
-         would refuse a press with nothing whatever on the screen.
+         could be moved to and no address it could be led to. Taken away with the list,
+         a screen that says something here (`pages/admin/EventForm.tsx`,
+         `pages/admin/EntityEditor.tsx`) would refuse a press with nothing whatever on
+         it. The two screens a result is sent from said two things here until 30.12.2026;
+         each now stands beside what it is about, the time and the proof.
        *
          `role="alert"` stays, and for the reason it was there: it appears in answer to
          a press, and a press that does nothing perceivable is a press a blind visitor
@@ -1756,26 +1792,47 @@ export function FormRenderer({
         </p>
       )}
 
-      {groupsOf(rowsOf(drawn)).map(({ groupKey, rows, key: groupOwnKey }) => {
+      {chosen !== undefined && covered.length > 0 && (
+        <div className="form__chosen">{chosen.draw(filled, () => letGoOfTheChosen(chosen.field))}</div>
+      )}
+
+      {groupsOf(rowsOf(drawn.filter((one) => !covered.includes(one.field.name)))).map(({ groupKey, rows, key: groupOwnKey }) => {
         const drawnRows = rows.map(({ row, fields, key }) => {
-          const drawnRow = fields.map(({ field, value }) => (
-            <Field
-              key={field.name}
-              field={field}
-              value={value}
-              beside={String(filled.country ?? '')}
-              error={shown[field.name]}
-              choices={optionsFor(field, options)}
-              onChange={handleChange}
-              onPicture={field.type === 'photo' ? onPicture : undefined}
-              open={field.name === openAt}
-              locked={locked.includes(field.name) || fixed.includes(field.name)}
-              saidBy={fixed.includes(field.name) ? fixedSaidBy : undefined}
-              unmarked={(fixedUnmarked && fixed.includes(field.name)) || field.noOptionalWord === true}
-              steps={field.type === 'date' ? steps : undefined}
-              suggesting={suggestingOn(field)}
-            />
-          ))
+          /* The three boxes of a time are one part, and so are the three ways to prove a result. */
+          if (fields.some(({ field }) => field.partOfATime === true)) {
+            return (
+              <TimeRow
+                key={key}
+                fields={fields.map((one) => one.field)}
+                values={filled}
+                errors={shown}
+                locked={fields.some(({ field }) => locked.includes(field.name))}
+                about={aboutTheTime}
+                onChange={writeTogether}
+              />
+            )
+          }
+
+          if (fields.some(({ field }) => field.proof === true)) {
+            return (
+              <ProofFields
+                key={key}
+                fields={fields}
+                errors={shown}
+                missingKey={form.proofMissingKey}
+                draw={fieldOf}
+                onWrite={(written) => {
+                  if (written.photo === '' && filled.photo !== '') {
+                    onPicture?.(null)
+                  }
+
+                  writeTogether(written)
+                }}
+              />
+            )
+          }
+
+          const drawnRow = fields.map(({ field, value }) => fieldOf(field, value, shown[field.name]))
 
           /* A field on no row stands on its own, as every field on every form did
              before rows existed and as every field still does on a telephone. */
@@ -1790,7 +1847,7 @@ export function FormRenderer({
 
           return (
             <div
-              className={fields.some(({ field }) => field.partOfATime === true) ? 'form__row timeparts' : 'form__row'}
+              className={fields.some(({ field }) => field.together === true) ? 'form__row form__row--together' : 'form__row'}
               key={key}
               /* How many columns this row has is counted here rather than written
                  in the definition, so moving a field between rows is one number in

@@ -43,7 +43,13 @@ export function figuresAsked(kind: RaceKind, scored = true): { name: Figure; fie
      empty box travels as nought (`amendedFrom`). */
   const fields = reportForm(kind, scored).fields
 
-  return FIGURES.flatMap((name) => fields.filter((one) => one.name === name).map((field) => ({ name, field })))
+  /* The member may leave the hours empty since 30.12.2026, because he types a time in one go and a race under an hour has
+     none. Whoever corrects it here answers three boxes that already hold figures, and the hours stay asked for. */
+  return FIGURES.flatMap((name) =>
+    fields
+      .filter((one) => one.name === name)
+      .map((field) => ({ name, field: name === 'hours' ? { ...field, required: true } : field })),
+  )
 }
 
 /**

@@ -7,9 +7,9 @@ import { FormRenderer } from '../../forms/FormRenderer'
 import { unosRezultata } from '../../forms/definitions'
 
 import type { FieldError, FormValues } from '../../forms/types'
-import { fieldDate } from '../../forms/dateField'
+import { fieldDate, storedDate } from '../../forms/dateField'
 import { raceKind } from '../../data/raceKind'
-import type { RaceKind, Result, SentRun } from '../../data/types'
+import type { Race, RaceKind, Result, SentRun } from '../../data/types'
 import { useUnscoredResults } from '../../data/unscoredResults'
 import {
   combinePair,
@@ -22,7 +22,10 @@ import {
 } from '../../data/useResource'
 import { Resource } from '../../components/Resource'
 import { useToday } from '../../clock/useClock'
-import { fromBoxes, inBoxes, noTime } from '../../forms/clock'
+import { fromBoxes, inWrittenBoxes, noTime } from '../../forms/clock'
+import { RaceLine, type NamedRace } from '../event/RaceLine'
+import { aboutTheTime, kmInTheBox } from '../event/TimeSaid'
+import { ChangeWhatWasSent, proofIn, whatIsSent, WhatWasSent } from './WhatWasSent'
 import { eventsToOffer, racesOfTheChosenEvent } from './eventsToOffer'
 import { aReportIsOpen } from './reportingOpen'
 import { useSeasonsOpenForAReport } from './useSeasonsOpenForAReport'
@@ -57,6 +60,8 @@ import './Member.css'
  * as a prop, and a fresh object every render is a changed prop every render. */
 const ISPRAVKA_PREBROJANOG = {
   ...unosRezultata,
+  /* The owner chose this sentence for a correction (28.11.2026), so it stays where the new form has one of its own. */
+  proofMissingKey: 'newResult.needsProof',
   /* And not the kind of its event either, which is the race's (V101): a correction is the same run at the
      same race („Menja se sve osim trke"). */
   fields: unosRezultata.fields.filter(
@@ -92,6 +97,17 @@ function aFigureOrNothing(box: unknown): number | null {
  *  waiting draws the form at once. */
 const NOTHING_TO_WAIT_FOR: ResourceState<unknown> = { status: 'ready', data: null }
 
+/** The race of a run already sent, as the run carries it, for as long as the calendar has not been read. */
+function asARace(one: SentRun): NamedRace {
+  return {
+    name: one.raceName,
+    date: one.raceDate,
+    kind: raceKind(one.raceKind),
+    distanceKm: one.distanceKm,
+    limitSeconds: one.seconds,
+  }
+}
+
 /**
  * A result that has already been counted, put back into the form.
  *
@@ -111,7 +127,9 @@ function filledFromCounted(one: Result): FormValues {
     distanceKm: String(one.distanceKm),
     ascentM: String(one.ascentM),
     descentM: String(one.descentM),
-    ...inBoxes(one.seconds),
+    ...inWrittenBoxes(one.seconds),
+    /* No box draws it: it says which race the limit is read off. */
+    raceId: String(one.raceId),
     link: '',
     photo: '',
     comment: '',
@@ -168,7 +186,7 @@ function filledFrom(one: SentRun): FormValues {
     distanceKm: String(one.distanceKm),
     ascentM: String(one.ascentM),
     descentM: String(one.descentM),
-    ...inBoxes(one.seconds),
+    ...inWrittenBoxes(one.seconds),
     link: one.link,
     /* No picture: the route answers none, because a picture is deleted once it has been
        decided (ADL A12), and none can be sent to the server yet (`tellTheServer` below says
@@ -489,6 +507,11 @@ function TheForm({ me }: { me: string }) {
    * `theRaceIsNamedTwice` when a kind, a town or a country arrives beside a `raceId`, so a body
    * that carried them on every road would have been turned away on every race of the calendar.
    */
+  /** The race of the calendar the form is about, once the calendar has been read. */
+  function raceOf(values: FormValues): Race | undefined {
+    return races.status === 'ready' ? races.data.find((one) => String(one.id) === values.raceId) : undefined
+  }
+
   function whereItGoes(values: FormValues): Promise<Answer> {
     const figures = {
       distanceKm: Number(values.distanceKm),
@@ -615,6 +638,18 @@ function TheForm({ me }: { me: string }) {
        comment on `done` above says cannot be worked out afterwards. Not what the run is worth:
        nothing prints that any more (owner, 28.09.2026). */
     confirm(`/${locale}/moji-rezultati`, {
+      ...whatIsSent(
+        {
+          name: String(values.raceName),
+          date: storedDate(String(values.date)),
+          kind: raceKind(String(values.raceKind ?? raceOf(values)?.kind)),
+          distanceKm: Number(values.distanceKm),
+        },
+        fromBoxes(values),
+        /* The picture sent before stays with a run that waits, unless a new one takes its place. */
+        waitingOne?.hasPicture === true ? [...proofIn(values), 'photo'] : proofIn(values),
+        answer.body,
+      ),
       again: named !== undefined && waitingOne === undefined,
       changed: waitingOne !== undefined,
     })
@@ -655,10 +690,12 @@ function TheForm({ me }: { me: string }) {
               ? t('newResult.againDone')
               : t('newResult.doneWaiting')}
         </p>
+        <WhatWasSent sent={confirmed} />
         <p className="member__actions">
           <Link className="button button--primary" to={`/${locale}/moji-rezultati`}>
             {t('newResult.toMine')}
           </Link>{' '}
+          <ChangeWhatWasSent sent={confirmed} />{' '}
           {/* „UNESI JOŠ JEDAN" LEADS TO THE FORM FOR A NEW RESULT, so it stands on the same condition as the three
               other ways to it (PDL P9, 24.11.2026; independent review of PR 828, 24.11.2026): after the correction
               of a counted result, which stays open to a member while no season is, the link would lead him to
@@ -802,44 +839,36 @@ function TheForm({ me }: { me: string }) {
                Only a new run or a run sent again: a correction of a counted result keeps the day it
                was counted on, which is not his to change. */
             check={(values): Record<string, FieldError> =>
-              correctsACountedResult || seasons === null || !outsideTheSeasons(values.date, seasons)
-                ? {}
-                : { date: { key: 'newResult.outsideTheSeason' } }
+              ({
+                ...(correctsACountedResult || seasons === null || !outsideTheSeasons(values.date, seasons)
+                  ? {}
+                  : { date: { key: 'newResult.outsideTheSeason' } }),
+                ...(noTime(values) ? { minutes: { key: 'newResult.needsTime' } } : {}),
+              })
             }
-            /* And a counted result does not go back into the queue on somebody's
-               word alone: „menja i dostavlja dokaz za tu izmenu" (owner,
-               27.08.2026). Any of the three proofs will do, which is the set the portal
-               already treats as one (PDL P9: a link, a picture that carries a comment
-               with it, or words alone: owner, 09.10.2026, „tekst sam je dovoljan dokaz
-               i bez slike", on every road of sending, 03.10.2026).
-
-               Refused rather than the fields made required, because the requirement
-               is about this one road in: on every other road both are optional, and a
-               form definition is one shape for all of them. */
-            alsoRefuses={(values) =>
-              /* Trimmed here, because what arrives here is not. The form hands this
-                 function what is on the screen and hands `onSubmit` the trimmed copy
-                 (`FormRenderer`), so three spaces in Link read as proof and the
-                 sentence that explains what is missing never appeared: the member saw
-                 only the general complaint about an empty field, which is true and
-                 says nothing about this road in particular. Measured by a review on
-                 28.08.2026; the sending itself was refused either way, so what was
-                 lost was the explanation and not the guard. */
-              fixingOne !== undefined &&
-              String(values.link).trim() === '' &&
-              String(values.photo).trim() === '' &&
-              String(values.comment).trim() === ''
-                ? 'newResult.needsProof'
-                : /* And a result run in no time at all, which no single box can refuse
-                     because each of the three is right to take nought on its own: a
-                     race of forty five minutes has nought hours (owner, 31.08.2026:
-                     „Ne sme da se popuni 0:0:0!"). Asked of the one place that holds
-                     that rule, so this form and the panel in the verification queue
-                     refuse the same thing. */
-                  noTime(values)
-                  ? 'newResult.needsTime'
-                  : undefined
-            }
+            /* The rule that a time is a time (owner, 31.08.2026: „Ne sme da se popuni 0:0:0!") stands with
+               it since 30.12.2026, said under the boxes it is about. That a counted result does not go back
+               into the queue on somebody's word alone („menja i dostavlja dokaz za tu izmenu", owner,
+               27.08.2026) is asked by the definition, on every road the same, and said in the owner's own
+               sentence on this one (`proofMissingKey` above). */
+            aboutTheTime={aboutTheTime(kmInTheBox, (values) => raceOf(values)?.cutoffSeconds ?? 0)}
+            /* THE CHOSEN RACE IS ONE LINE AND „PROMENI" (owner, 30.12.2026, chosen between the outcomes
+               offered), in place of the four fields it held from 23.08.2026. What the race does not say is
+               still asked for under it: the length of a timed race, all of it on a free one. */
+            chosen={{
+              field: 'raceName',
+              hides: ['eventName', 'raceKind'],
+              draw: (values, change) =>
+                [raceOf(values) ?? (reopened && asARace(reopened))]
+                  .filter((one) => one !== undefined)
+                  .map((one) => (
+                    <RaceLine key="race" race={one}>
+                      <button type="button" className="button button--secondary" onClick={change}>
+                        {t('newResult.changeTheRace')}
+                      </button>
+                    </RaceLine>
+                  )),
+            }}
             /* THE LIST OF RACES, OR THE WAY IT FAILED TO COME. A list that could not be read says so,
                beside the box it is typed against, with the button that asks again (decision of
                03.10.2026, chosen between the outcomes offered, in the words of the PDL's record of it

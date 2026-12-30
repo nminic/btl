@@ -186,6 +186,30 @@
   font-size: 0.9rem;
 }
 
+/* A town and its country side by side on a telephone as well (`FieldDef.together`, the draft of 30.12.2026), two halves of
+   the row. The list of towns takes the width of both, or half of every name would be cut. */
+@media (max-width: 34.99875em) {
+  .field.field--place.field--together {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'townName countryName'
+      'town     country';
+  }
+
+  .field--together .place__country-pick > .asked {
+    margin-block-start: 0;
+  }
+
+  .field--together .place__country-pick > select {
+    align-self: start;
+    min-inline-size: 0;
+  }
+
+  .field--together .place__list {
+    inline-size: calc(200% + var(--space-8));
+  }
+}
+
 /* On a telephone the list of towns stands in the flow rather than over it.
  *
  * The two stack there, so a list floating out of the town covered the country

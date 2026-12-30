@@ -90,7 +90,7 @@ export function validateField(field: FieldDef, value: string | boolean): FieldEr
   }
 
   if (field.pattern !== undefined && !compile(field.pattern).test(text)) {
-    return { key: 'form.errors.pattern' }
+    return { key: field.patternKey ?? 'form.errors.pattern' }
   }
 
   if (field.type === 'email' && !EMAIL.test(text)) {

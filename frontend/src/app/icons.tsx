@@ -251,6 +251,26 @@ export function LinkIcon({ className }: IconProps) {
   )
 }
 
+/** A camera: a picture given as proof of a result (the draft of the easier entry, 30.12.2026). */
+export function PictureIcon({ className }: IconProps) {
+  return (
+    <Stroke className={className}>
+      <path d="M4 7h3.5L9 4.5h6L16.5 7H20a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V8.5A1.5 1.5 0 0 1 4 7z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </Stroke>
+  )
+}
+
+/** What somebody says, with two lines in it: a comment given as proof of a result (the same draft). */
+export function CommentIcon({ className }: IconProps) {
+  return (
+    <Stroke className={className}>
+      <path d="M4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 4v-4h-2A1.5 1.5 0 0 1 3 15.5v-10A1.5 1.5 0 0 1 4.5 4z" />
+      <path d="M7.5 8.5h9M7.5 12.5h6" />
+    </Stroke>
+  )
+}
+
 /** A card with lines on it: the card „Podaci" of a member, where it has no room to be a word (owner, 21.11.2026). */
 export function DataIcon({ className }: IconProps) {
   return (

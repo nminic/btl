@@ -538,6 +538,11 @@
     margin-inline-start: auto;
   }
 
+  /* As tall as a finger is wide (WCAG 2.2 SC 2.5.8 asks 24px; the draft of 30.12.2026 asks 44): „Unesi rezultat". */
+  .event-lane__act > .button {
+    min-block-size: 2.75rem;
+  }
+
   .event-lane__way {
     order: 1;
     flex-basis: 100%;

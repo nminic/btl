@@ -8,7 +8,7 @@
       "partOfATime": true,
       "type": "number",
       "labelKey": "newResult.hours",
-      "required": true,
+      "noOptionalWord": true,
       "min": 0,
       "max": 200,
       "integer": true,
@@ -47,13 +47,19 @@
         "field": "photo",
         "orField": "comment"
       },
-      "maxLength": 500
+      "maxLength": 500,
+      "proof": true,
+      "row": 3,
+      "address": true,
+      "patternKey": "form.proof.linkShape"
     },
     {
       "name": "photo",
       "type": "photo",
       "labelKey": "newResult.photo",
-      "hintKey": "newResult.photoHint"
+      "hintKey": "newResult.photoHint",
+      "proof": true,
+      "row": 3
     },
     {
       "name": "comment",
@@ -61,8 +67,12 @@
       "labelKey": "newResult.comment",
       "maxLength": 600,
       "requiredWhenFilled": {
-        "field": "photo"
-      }
+        "field": "photo",
+        "errorKey": "form.proof.photoAlone"
+      },
+      "proof": true,
+      "row": 3,
+      "lines": 2
     }
   ]
 }

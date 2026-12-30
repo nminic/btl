@@ -41,6 +41,13 @@ export function inBoxes(totalSeconds: number): WrittenBoxes {
   }
 }
 
+/** The same, as a time is written once it is whole: 1, 05 and 09, the way the row of the three leaves them (`TimeRow.tsx`). */
+export function inWrittenBoxes(totalSeconds: number): WrittenBoxes {
+  const { hours, minutes, seconds } = inBoxes(totalSeconds)
+
+  return { hours, minutes: minutes.padStart(2, '0'), seconds: seconds.padStart(2, '0') }
+}
+
 /**
  * Whether what stands in the three boxes is no time at all.
  *

@@ -172,6 +172,8 @@ export type FieldDef = {
    */
   integer?: boolean
   pattern?: string
+  /** What is said where the shape is not the asked one, in place of the portal's own sentence. */
+  patternKey?: string
   options?: FieldOption[]
   /** Must hold the same value as this field. Used by the password repeat. */
   matches?: string
@@ -189,6 +191,17 @@ export type FieldDef = {
   /** One of the three boxes of the time of a result, which stand on one row in one frame with fixed colons between them
    *  (owner, 27.12.2026; `timeParts.css`). */
   partOfATime?: boolean
+  /** One of the three ways a result is proved, drawn together as one choice (owner, 30.12.2026; `ProofFields.tsx`). The three
+   *  stand on one row. */
+  proof?: boolean
+  /** Its row, or the town and its country, stay side by side on a telephone as well (owner, 16.10.2026: „u JEDNOM redu"; the
+   *  other two pairs from the draft of 30.12.2026). Without it a row on a telephone is one field under another. */
+  together?: boolean
+  /** The box takes the address of a page: a telephone offers the keyboard an address is typed on, and the box shows how one
+   *  begins. */
+  address?: boolean
+  /** How many lines tall a box for many words is, where it is not worked out from how much it takes. */
+  lines?: number
   /**
    * How many of the columns of its row this field takes, where the row has columns at all
    * (`FormDef.columns`). Nothing for one, or for a town the two it takes by being a town
@@ -374,6 +387,8 @@ export type FormDef = {
    * measures that no row of the registration reaches for it.
    */
   columns?: number
+  /** What is said where no proof was given (`FieldDef.proof`), on a form that says it in its own words. */
+  proofMissingKey?: string
   fields: FieldDef[]
 }
 

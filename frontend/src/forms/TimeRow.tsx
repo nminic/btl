@@ -1,0 +1,290 @@
+import { useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { referenceSeconds } from '../data/scoring'
+import { useI18n } from '../i18n/useI18n'
+import { RequiredMark } from './AskedLabel'
+import type { WrittenBoxes } from './clock'
+import { heldControl } from './held'
+import { boxAfter, closedAsHours, LONGEST_RUN, readRun, readWhole, ROOM, type Pace } from './timeRun'
+import type { FieldDef, FieldError, FormValues } from './types'
+import { REQUIRED_KEY } from './validate'
+import './timeParts.css'
+import './TimeRow.css'
+
+type Box = keyof WrittenBoxes
+
+const BOXES: readonly Box[] = ['hours', 'minutes', 'seconds']
+
+/** Up to a marathon an hour is one digit for nearly everybody, so the cursor does not wait for the second one. */
+const ONE_DIGIT_UP_TO_KM = 42.3
+
+/** What a reader puts between two boxes of a time. */
+const CLOSES_A_BOX = /[.:,\s]/
+
+/** What the screen knows about the race the time is on. */
+export type AboutTheTime = {
+  /** How long the race is, or null while nobody knows. */
+  km: (values: FormValues) => number | null
+  /** What is said under the boxes about the time that stands in them. */
+  says: (values: FormValues) => ReactNode
+}
+
+function paceOf(km: number | null): Pace {
+  return km === null
+    ? { oneDigitHours: true, fastest: null }
+    : { oneDigitHours: km <= ONE_DIGIT_UP_TO_KM, fastest: referenceSeconds(km) }
+}
+
+/**
+ * THE TIME OF A RESULT, TYPED IN ONE GO (owner, 30.12.2026, over the draft of the easier entry). Three boxes as before, each
+ * with its name and each reached with Tab (owner, 20.12.2026: „tri mala polja koja se prelaze tabom"); what is new is that
+ * the cursor walks by itself once a box can hold no more, as it does in the field of an hour (`TimeField.tsx`), and that the
+ * three are answered with one sentence and not with three.
+ *
+ * <p>How digits become boxes is `timeRun.ts`; here is only which keys and which boxes. A run is what was typed since the
+ * three were empty with nothing else in between; Tab, a click or a changed digit in the middle ends it, and from there each
+ * box is its own.
+ */
+export function TimeRow({
+  fields,
+  values,
+  errors,
+  locked,
+  about,
+  onChange,
+}: {
+  fields: readonly FieldDef[]
+  values: FormValues
+  errors: Record<string, FieldError>
+  /** The race says the time, and the member may not move it. */
+  locked: boolean
+  about: AboutTheTime | undefined
+  onChange: (boxes: WrittenBoxes) => void
+}) {
+  const { t } = useI18n()
+  const drawn = useRef<Partial<Record<Box, HTMLInputElement | null>>>({})
+  const row = useRef<HTMLDivElement>(null)
+  /** The digits typed since the three were empty, or null where each box is written on its own. */
+  const run = useRef<string | null>(null)
+  /** The row is moving the cursor this very moment, so the focus that follows is not the reader's. */
+  const walking = useRef(false)
+  /** The cursor was moved here by the row and nothing was typed since. */
+  const arrived = useRef(false)
+  const pace = paceOf(about?.km(values) ?? null)
+  const boxes: WrittenBoxes = {
+    hours: String(values.hours),
+    minutes: String(values.minutes),
+    seconds: String(values.seconds),
+  }
+  const wrong = BOXES.flatMap((box) => (errors[box] === undefined ? [] : [{ box, ...errors[box] }]))
+  const said = wrong.find((one) => one.key === REQUIRED_KEY) ?? wrong[0]
+  /* Where nothing was typed at all it is the time that is missing and not its minutes, so the first box is marked with the
+     others: the cursor is brought there, and the time is typed from its beginning. */
+  const nothing = BOXES.every((box) => boxes[box] === '')
+  const isWrong = (box: Box) => errors[box] !== undefined || (said !== undefined && nothing)
+
+  /* The box the cursor was walked into may already hold a digit of the run („481" is 48 : 1), and the next one goes after it. */
+  useLayoutEffect(() => {
+    if (run.current !== null) {
+      row.current?.querySelectorAll<HTMLInputElement>('input:focus').forEach((one) => {
+        one.setSelectionRange(one.value.length, one.value.length)
+      })
+    }
+  }, [values])
+
+  function goTo(box: Box) {
+    walking.current = true
+    drawn.current[box]?.focus()
+    walking.current = false
+    arrived.current = true
+  }
+
+  function goPast(box: Box) {
+    const next = BOXES[BOXES.indexOf(box) + 1]
+
+    if (next !== undefined) {
+      goTo(next)
+    }
+  }
+
+  function readTheRun(box: Box, digits: string) {
+    if (digits.length > LONGEST_RUN) {
+      return
+    }
+
+    const read = readRun(digits, pace)
+    const next = boxAfter(digits, read, pace)
+
+    run.current = digits
+    arrived.current = false
+
+    if (next !== box) {
+      goTo(next)
+    }
+
+    onChange(read)
+  }
+
+  function typed(box: Box, text: string) {
+    if (locked) {
+      return
+    }
+
+    const was = boxes[box]
+    const added = text.startsWith(was) && text.length === was.length + 1 ? text.slice(-1) : ''
+    const alone = BOXES.every((one) => one === box || boxes[one] === '')
+    const whole = added === '' ? readWhole(text) : null
+
+    if (whole !== null) {
+      run.current = null
+      goTo('seconds')
+      onChange(whole)
+    } else if (CLOSES_A_BOX.test(added)) {
+      closed(box)
+    } else if (box === 'hours' && alone && /^\d$/.test(text)) {
+      readTheRun(box, text)
+    } else if (run.current !== null && added !== '') {
+      readTheRun(box, `${run.current}${added}`)
+    } else if (run.current !== null && text === was.slice(0, -1)) {
+      readTheRun(box, run.current.slice(0, -1))
+    } else {
+      const digits = text.replace(/\D/g, '').slice(0, ROOM[box])
+
+      run.current = null
+      arrived.current = false
+
+      if (/\d/.test(added) && digits.length === ROOM[box]) {
+        goPast(box)
+      }
+
+      onChange({ ...boxes, [box]: digits })
+    }
+  }
+
+  /** The reader says this box is done, with a colon, Enter or Tab. */
+  function closed(box: Box) {
+    const digits = run.current
+    const hours = digits === null ? null : closedAsHours(digits, boxes)
+
+    run.current = null
+
+    if (hours !== null) {
+      arrived.current = false
+      onChange(hours)
+    } else if (justArrivedIn(box)) {
+      arrived.current = false
+    } else {
+      goPast(box)
+    }
+  }
+
+  function justArrivedIn(box: Box): boolean {
+    return arrived.current && boxes[box] === ''
+  }
+
+  function onKeyDown(box: Box, event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Backspace' && boxes[box] === '' && box !== 'hours') {
+      event.preventDefault()
+      run.current = null
+      drawn.current[box === 'seconds' ? 'minutes' : 'hours']?.focus()
+    }
+
+    if (event.key === 'Enter' && box !== 'seconds') {
+      event.preventDefault()
+      closed(box)
+    }
+
+    /* Whoever walks with Tab presses it after the cursor has already moved: that press is the walk that was made. */
+    if (event.key === 'Tab' && !event.shiftKey && (justArrivedIn(box) || closesAsHours())) {
+      event.preventDefault()
+      closed(box)
+    }
+  }
+
+  function closesAsHours(): boolean {
+    return run.current !== null && closedAsHours(run.current, boxes) !== null
+  }
+
+  function onFocus(event: FocusEvent<HTMLInputElement>) {
+    if (!walking.current) {
+      run.current = null
+      arrived.current = false
+    }
+
+    event.currentTarget.select()
+  }
+
+  function onBlur(event: FocusEvent<HTMLDivElement>) {
+    if (event.currentTarget.contains(event.relatedTarget)) {
+      return
+    }
+
+    run.current = null
+    arrived.current = false
+
+    const tidied = { ...boxes, minutes: padded(boxes.minutes), seconds: padded(boxes.seconds) }
+
+    if (!locked && (tidied.minutes !== boxes.minutes || tidied.seconds !== boxes.seconds)) {
+      onChange(tidied)
+    }
+  }
+
+  const errorId = 'field-time-error'
+
+  return (
+    <div className="timerow">
+      <div className="form__row timeparts" ref={row} role="group" aria-label={t('form.runTime.name')} onBlur={onBlur}>
+        {BOXES.flatMap((box) => fields.filter((one) => one.name === box).map((field) => (
+          <div className="field" key={box}>
+            <span className="field__head">
+              <label className="field__label" htmlFor={`field-${box}`}>
+                {t(field.labelKey)}
+              </label>
+              {field.required === true && <RequiredMark />}
+            </span>
+            <span className="timeparts__one">
+              <input
+                ref={(node) => {
+                  drawn.current[box] = node
+                }}
+                id={`field-${box}`}
+                name={box}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                className={heldControl(locked)}
+                aria-required={field.required === true ? true : undefined}
+                aria-invalid={isWrong(box)}
+                aria-describedby={isWrong(box) ? errorId : undefined}
+                aria-disabled={locked ? true : undefined}
+                readOnly={locked ? true : undefined}
+                value={boxes[box]}
+                onFocus={onFocus}
+                onKeyDown={(event) => onKeyDown(box, event)}
+                onChange={(event) => typed(box, event.target.value)}
+              />
+            </span>
+          </div>
+        )))}
+      </div>
+
+      {said !== undefined && (
+        <p className="field__error" id={errorId}>
+          {said.key === REQUIRED_KEY
+            ? t('form.runTime.missing')
+            : said.key === 'form.errors.max'
+              ? t(said.box === 'hours' ? 'form.runTime.hoursPast' : 'form.runTime.minutesPast', said.params)
+              : t(said.key, said.params)}
+        </p>
+      )}
+
+      {/* Always there, so what comes into it is announced. */}
+      <div className="timerow__said" aria-live="polite">
+        {about?.says(values)}
+      </div>
+    </div>
+  )
+}
+
+function padded(figure: string): string {
+  return figure.length === 1 ? `0${figure}` : figure
+}

@@ -1,0 +1,45 @@
+/* ONE RACE ON ONE LINE (`RaceLine.tsx`, owner, 30.12.2026): its name, and under it the day and the measure, with the colour
+   of its length along the edge as on its card in the calendar. The colour repeats the length written beside it. */
+.race-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  max-inline-size: 34rem;
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--course);
+  border-radius: var(--radius-10);
+  background: var(--surface);
+}
+
+.race-line__words {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.race-line__name {
+  display: block;
+  line-height: 1.35;
+}
+
+.race-line__when {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.race-line > .button {
+  flex: none;
+  min-block-size: 2.75rem;
+}
+
+/* What was sent (`WhatWasSent.tsx`): the time large, as it stands on the member's list. */
+.race-line__figure {
+  display: block;
+  margin-block: var(--space-2);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
