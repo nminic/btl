@@ -27,10 +27,12 @@ const said = () => [...document.querySelectorAll('.field__error')].map((one) => 
 function theProof(initial: FormValues = {}, form = PROOF) {
   const user = setupUser()
   const sent = vi.fn()
+  /** The files as the screen is handed them, which is what it would send. */
+  const files = vi.fn()
 
-  renderWithI18n(<FormRenderer form={form} initial={initial} onSubmit={sent} />)
+  renderWithI18n(<FormRenderer form={form} initial={initial} onSubmit={sent} onPicture={files} />)
 
-  return { user, sent, send: () => user.click(screen.getByRole('button', { name: 'Pošalji rezultat' })) }
+  return { user, sent, files, send: () => user.click(screen.getByRole('button', { name: 'Pošalji rezultat' })) }
 }
 
 describe('the choice of the proof', () => {
@@ -129,13 +131,15 @@ describe('the cross beside a proof', () => {
 
     expect(open()).toEqual(left)
     expect(button(name)).toHaveFocus()
+    /* What stands in the other is untouched. */
+    expect(inputElementOrWords(name === 'Link' ? comment() : link())).toBe(name === 'Link' ? 'Sat' : 'https://primer.rs')
 
     await user.click(button(name))
     expect(inputValue(name)).toBe('')
   })
 
-  it('closes an unwritten comment with the picture that opened it', async () => {
-    const { user } = theProof()
+  it('closes an unwritten comment with the picture that opened it, and takes the file back from the screen', async () => {
+    const { user, files } = theProof()
 
     await user.click(button('Slika'))
     await user.upload(picture(), PICTURE)
@@ -143,6 +147,7 @@ describe('the cross beside a proof', () => {
 
     expect(open()).toEqual([])
     expect(button('Slika')).toHaveFocus()
+    expect(files.mock.calls).toEqual([[PICTURE], [null]])
   })
 
   it('leaves a written comment, which is a proof of its own, and says nothing more about it', async () => {
@@ -164,8 +169,12 @@ describe('the cross beside a proof', () => {
   })
 })
 
+function inputElementOrWords(one: HTMLElement) {
+  return one instanceof HTMLTextAreaElement ? one.value : inputElement(one).value
+}
+
 function inputValue(name: 'Link' | 'Komentar') {
-  return name === 'Link' ? inputElement(link()).value : comment().textContent
+  return inputElementOrWords(name === 'Link' ? link() : comment())
 }
 
 describe('a proof that arrives with the form', () => {

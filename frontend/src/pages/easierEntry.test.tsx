@@ -9,6 +9,7 @@ import { proofBox } from '../test/proof'
 import { renderAt } from '../test/render'
 import { serverThat } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
+import { myOwnRecordFromMe, whoIAm } from '../test/theAnswer'
 import { setupUser } from '../test/user'
 
 /**
@@ -64,6 +65,8 @@ const FREE = race({ id: 14, name: 'Slobodna', kind: 'free' })
 
 let server: ReturnType<typeof serverThat>
 let runs: SentRun[]
+/** The seasons the server names open for a report, or null where it is not asked here. */
+let seasons: number[] | null
 let answer: () => Response
 
 const json = (body: unknown, status = 200) =>
@@ -72,10 +75,15 @@ const json = (body: unknown, status = 200) =>
 beforeEach(() => {
   clearResourceCache()
   runs = []
+  seasons = null
   answer = () => json({ id: 501 }, 201)
   server = serverThat((path, init) => {
     if (init?.method === 'POST' || init?.method === 'PUT') {
       return path.startsWith('/api/results') || path.startsWith('/api/me/result-submissions') ? answer() : null
+    }
+
+    if (path === '/api/me' && seasons !== null) {
+      return json({ ...whoIAm, seasonsOpenForAReport: seasons, member: { ...myOwnRecordFromMe, memberNumber: ME } })
     }
 
     return path === '/api/events'
@@ -227,6 +235,17 @@ describe('the form of a new result', () => {
     expect(screen.getByRole('link', { name: 'Izmeni' })).toHaveAttribute('href', '/sr/rezultat/novi?izmena=501')
   }, SLOW)
 
+  it('sends a time under an hour with the hours left empty', async () => {
+    const user = await choose(SHORT)
+
+    await user.type(screen.getByLabelText('Minuti'), '5930')
+    await user.type(await proofBox(user, 'Komentar'), 'Sat')
+    await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
+    await screen.findByRole('heading', { name: 'Rezultat je poslat' }, SOON)
+
+    expect(line()).toEqual(['Kratka staza', '9. 5. 2027. · 21,1 km', '59:30', 'Dokaz: komentar'])
+  }, SLOW)
+
   it('sends nothing and says two things where only the race was chosen', async () => {
     const user = await choose(SHORT)
 
@@ -265,6 +284,24 @@ const WAITS: SentRun = {
 }
 
 describe('a run already sent', () => {
+  it('brings its fields back where one the line covers is refused, so nothing is refused out of sight', async () => {
+    runs = [{ ...WAITS, id: 78, state: 'rejected', reason: 'Nema te na spisku.', hasPicture: false }]
+    seasons = [2028]
+    const user = setupUser()
+
+    renderAt('/sr/rezultat/novi?ponovo=78', 'competitor', ME, undefined, '2028-02-01')
+    await screen.findByRole('group', { name: 'Dokaz' }, SOON)
+    expect(line()).toEqual(['Kratka staza', '9. 5. 2027. · 21,1 km'])
+    expect(screen.queryByLabelText(/^Datum/)).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
+
+    expect(line()).toEqual([])
+    expect(screen.getByLabelText(/^Datum/)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText(/^Datum/)).toHaveFocus()
+    expect(server.asked.filter((one) => one.init?.method === 'POST')).toEqual([])
+  }, SLOW)
+
   it('opens on the line of its race with the time written whole, and its picture is still a proof', async () => {
     runs = [WAITS]
     const user = setupUser()

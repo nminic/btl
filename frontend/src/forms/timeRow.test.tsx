@@ -86,6 +86,31 @@ describe('a time typed in one go', () => {
     expect(cursor()).toBe('Sekunde')
   })
 
+  it.each([
+    ['one digit up to a marathon', 42.2, '28', '2|8|', 'Minuti'],
+    ['two past it', 50, '28', '28||', 'Minuti'],
+    ['and the first of two is waited for there', 50, '2', '2||', 'Sati'],
+  ])('gives the hours %s', async (_, km, keys, whole, where) => {
+    const user = inTheRow({ km })
+
+    await user.click(box('Sati'))
+    await user.keyboard(keys)
+
+    expect([stands(), cursor()]).toEqual([whole, where])
+  })
+
+  it.each([
+    ['a time of its own on ten kilometres', 10, '|45|00'],
+    ['hours on a half marathon, which nobody ran in 45 minutes', 21.1, '4|50|0'],
+  ])('takes „4500" for %s', async (_, km, whole) => {
+    const user = inTheRow({ km })
+
+    await user.click(box('Sati'))
+    await user.keyboard('4500')
+
+    expect(stands()).toBe(whole)
+  })
+
   it('takes no eighth digit', async () => {
     const user = inTheRow({ km: 330 })
 
