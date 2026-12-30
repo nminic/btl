@@ -1,4 +1,5 @@
 import { createPath } from 'react-router'
+import { confirmationOver } from '../pages/sent'
 
 /**
  * A PIECE OF THE PORTAL THAT IS NO LONGER ON THE SERVER, and the one reload that fetches the new one.
@@ -21,6 +22,13 @@ import { createPath } from 'react-router'
  * page reads the screen to send the reader back to (`pages/member/backAfterSignIn.ts`). A step through
  * the browser's own history has already moved the address, and a page with nothing under way is
  * already where it is going, so neither writes anything.
+ *
+ * <p><b>The level under a confirmation is not where the reader is going</b> (`pages/sent.ts`). While it
+ * is on its way he stands on the confirmation of what he has sent, and the entry of that page already
+ * carries it; written as his destination, the reload would show him the level and no confirmation. So
+ * both entries the portal was about to write are written here, the level in the place of the
+ * confirmation and the confirmation over it, and the reload reads the confirmation with the level one
+ * step back (owner, 05.09.2026, on where back leads).
  *
  * <p><b>One entry for one document, however many presses wait for the reload</b> (review of PR 907, low).
  * The reload is not instant, and a reader who presses a second link before it lands starts a second
@@ -198,6 +206,15 @@ function whereTheRouterGoes(underway: Underway): { where: Destination; push: boo
     : undefined
 }
 
+/** Writes the level under the confirmation the page stands on, and the confirmation over it again. */
+function writeUnder(page: APage, level: Destination, confirmation: string): void {
+  const stands = page.history.state
+  const place = placeOf(page)
+
+  page.history.replaceState(theEntry({ ...level, state: null }, place), '', createPath(level))
+  page.history.pushState({ ...Object(stands), idx: place + 1 }, '', confirmation)
+}
+
 /** The address of the language chosen, while the reader is still where he chose it, and whether it was
  *  chosen after the navigation now under way, if one is. */
 function theLanguageChosen(going: Underway): { where: Destination; later: boolean } | undefined {
@@ -238,7 +255,16 @@ export function reloadOnceWhenAPieceIsGone(page: APage, underway: () => Underway
             ? whereTheRouterGoes(going)
             : undefined
 
-      if (asked !== undefined) {
+      const over = asked === undefined ? undefined : confirmationOver(asked.where.state)
+
+      if (asked !== undefined && over !== undefined) {
+        /* Once: a second piece of the same level found missing would write the level a second time. */
+        if (!written) {
+          writeUnder(page, asked.where, over)
+        }
+
+        written = true
+      } else if (asked !== undefined) {
         if (asked.push && !written) {
           page.history.pushState(theEntry(asked.where, placeOf(page) + 1), '', createPath(asked.where))
         } else {

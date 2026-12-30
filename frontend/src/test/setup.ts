@@ -1,6 +1,5 @@
 import '@testing-library/jest-dom'
 import { configure } from '@testing-library/react'
-import type { ReactElement } from 'react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, expect, vi } from 'vitest'
@@ -111,21 +110,9 @@ vi.mock('../components/TextEditor', async () => {
  * before stays until the next one has arrived.
  */
 vi.mock('../app/screens', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../app/screens')>()
-  const drawn = new Map<unknown, ReactElement>()
+  const { withEveryScreenLoaded } = await import('./loadedScreens')
 
-  for (const load of [...Object.values(actual.SCREENS), ...actual.DETAILS.map((one) => one.load)]) {
-    drawn.set(load, await load())
-  }
-
-  return {
-    ...actual,
-    lazyRoute: (path: string, load: Parameters<(typeof actual)['lazyRoute']>[1]) => {
-      const element = drawn.get(load)
-
-      return element === undefined ? actual.lazyRoute(path, load) : { path, element: actual.guarded(path, element) }
-    },
-  }
+  return withEveryScreenLoaded(await importOriginal<typeof import('../app/screens')>())
 })
 
 /**
