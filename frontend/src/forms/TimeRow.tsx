@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { referenceSeconds } from '../data/scoring'
 import { useI18n } from '../i18n/useI18n'
 import { RequiredMark } from './AskedLabel'
@@ -41,8 +41,8 @@ function paceOf(km: number | null): Pace {
  * three are answered with one sentence and not with three.
  *
  * <p>How digits become boxes is `timeRun.ts`; here is only which keys and which boxes. A run is what was typed since the
- * three were empty with nothing else in between; Tab, a click or a changed digit in the middle ends it, and from there each
- * box is its own.
+ * three were empty with nothing else in between; Tab, a click (in the box the cursor is in as well) or a changed digit in the
+ * middle ends it, and from there each box is its own.
  */
 export function TimeRow({
   fields,
@@ -150,7 +150,8 @@ export function TimeRow({
       run.current = null
       arrived.current = false
 
-      if (/\d/.test(added) && digits.length === ROOM[box]) {
+      /* Only a digit that went in moves the cursor: past a full box the next one would be written over the box after it. */
+      if (/\d/.test(added) && digits !== was && digits.length === ROOM[box]) {
         goPast(box)
       }
 
@@ -226,11 +227,22 @@ export function TimeRow({
     return run.current !== null && closedAsHours(run.current, boxes) !== null
   }
 
+  /** The reader has chosen a box, and what is typed from here is that box's own. */
+  function chosen() {
+    run.current = null
+    arrived.current = false
+    headless.current = false
+  }
+
+  /** The box the cursor is already in gets no focus from a click, and is chosen by it all the same: all of it is written over. */
+  function onClick(event: MouseEvent<HTMLInputElement>) {
+    chosen()
+    event.currentTarget.select()
+  }
+
   function onFocus(event: FocusEvent<HTMLInputElement>) {
     if (!walking.current) {
-      run.current = null
-      arrived.current = false
-      headless.current = false
+      chosen()
     }
 
     event.currentTarget.select()
@@ -282,6 +294,9 @@ export function TimeRow({
                 readOnly={locked ? true : undefined}
                 value={boxes[box]}
                 onFocus={onFocus}
+                /* A finger held on the box moves the cursor in it and clicks nothing. */
+                onPointerDown={chosen}
+                onClick={onClick}
                 onKeyDown={(event) => onKeyDown(box, event)}
                 onChange={(event) => typed(box, event.target.value)}
               />

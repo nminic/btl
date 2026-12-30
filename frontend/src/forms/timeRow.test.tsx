@@ -197,6 +197,120 @@ describe('a time typed in one go', () => {
   })
 })
 
+/* A CLICK IN A BOX, THE ONE THE CURSOR IS IN AS WELL, ENDS THE RUN: what is typed next is that box and no other. */
+describe('a box clicked after the time was typed', () => {
+  /** Where in the box the pointer comes down: before the figures, between them, behind them. */
+  const PLACES = [0, 1, 2]
+  const clicked = async (user: ReturnType<typeof setupUser>, label: string, offset: number) => {
+    await user.pointer({ target: box(label), offset, keys: '[MouseLeft]' })
+  }
+
+  it.each(PLACES.flatMap((place) => ([
+    ['a half marathon', 21.1, '14530', '1|45|59'],
+    ['ten kilometres', 10, '4810', '|48|59'],
+    ['a long race', 330, '1200500', '120|05|59'],
+    ['a length nobody knows', null, '4530', '|45|59'],
+  ] as const).map(([name, km, keys, whole]) => [name, place, km, keys, whole] as const)))('writes the seconds the cursor is already in, on %s, clicked at %i', async (_, place, km, keys, whole) => {
+    const user = inTheRow({ km })
+
+    await user.click(box('Sati'))
+    await user.keyboard(keys)
+    expect(cursor()).toBe('Sekunde')
+    await clicked(user, 'Sekunde', place)
+    await user.keyboard('59')
+
+    expect(stands()).toBe(whole)
+    expect(cursor()).toBe('Sekunde')
+  })
+
+  it.each(PLACES)('writes the minutes clicked twice and leaves the seconds, clicked at %i', async (place) => {
+    const user = inTheRow()
+
+    await user.click(box('Sati'))
+    await user.keyboard('14530')
+    await clicked(user, 'Minuti', place)
+    await clicked(user, 'Minuti', place)
+    await user.keyboard('59')
+
+    expect(stands()).toBe('1|59|30')
+    expect(cursor()).toBe('Sekunde')
+  })
+
+  it('writes the hours clicked twice and leaves the rest', async () => {
+    const user = inTheRow()
+
+    await user.click(box('Sati'))
+    await user.keyboard('14530')
+    await clicked(user, 'Sati', 1)
+    await clicked(user, 'Sati', 1)
+    await user.keyboard('2')
+
+    expect(stands()).toBe('2|45|30')
+    expect(cursor()).toBe('Sati')
+  })
+
+  it('writes over a box of one digit the run is still in', async () => {
+    const user = inTheRow()
+
+    await user.click(box('Sati'))
+    await user.keyboard('1453')
+    expect(stands()).toBe('1|45|3')
+    await clicked(user, 'Sekunde', 1)
+    await user.keyboard('59')
+
+    expect(stands()).toBe('1|45|59')
+  })
+
+  it('goes on in the empty box the cursor was walked into, and Tab leaves it', async () => {
+    const user = inTheRow()
+
+    await user.click(box('Sati'))
+    await user.keyboard('145')
+    await clicked(user, 'Sekunde', 0)
+    await user.keyboard('30')
+    expect(stands()).toBe('1|45|30')
+    await user.tab()
+    expect(cursor()).toBe('posle')
+  })
+
+  it('is no run any more where a finger was only held on the box', async () => {
+    const user = inTheRow()
+
+    await user.click(box('Sati'))
+    await user.keyboard('14530')
+    await user.pointer({ target: box('Sekunde'), offset: 2, keys: '[TouchA>]' })
+    await user.keyboard('5')
+
+    expect(stands()).toBe('1|45|30')
+  })
+
+  it('goes nowhere with a digit the full box has no room for', async () => {
+    const user = inTheRow()
+
+    await user.click(box('Sati'))
+    await user.keyboard('14530')
+    await user.click(box('Minuti'))
+    await user.keyboard('{End}59')
+
+    expect(stands()).toBe('1|45|30')
+    expect(cursor()).toBe('Minuti')
+  })
+
+  it('changes one digit with the arrows and Backspace after a click', async () => {
+    const user = inTheRow()
+
+    await user.click(box('Sati'))
+    await user.keyboard('14530')
+    await clicked(user, 'Sekunde', 1)
+    await user.keyboard('{End}{Backspace}5')
+    expect(stands()).toBe('1|45|35')
+    await user.click(box('Minuti'))
+    await user.keyboard('{End}{ArrowLeft}{Backspace}3')
+
+    expect(stands()).toBe('1|35|35')
+  })
+})
+
 describe('a time walked with Tab', () => {
   it('is typed box by box, as before, with a press that finds the cursor already moved', async () => {
     const user = inTheRow()
