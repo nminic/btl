@@ -261,15 +261,26 @@ describe('a box clicked after the time was typed', () => {
     expect(stands()).toBe('1|45|59')
   })
 
-  it('goes on in the empty box the cursor was walked into, and Tab leaves it', async () => {
+  it('goes on in the empty box the cursor was walked into', async () => {
     const user = inTheRow()
 
     await user.click(box('Sati'))
     await user.keyboard('145')
     await clicked(user, 'Sekunde', 0)
     await user.keyboard('30')
+
     expect(stands()).toBe('1|45|30')
+  })
+
+  it('leaves the empty box with the first Tab once it was clicked', async () => {
+    const user = inTheRow()
+
+    await user.click(box('Sati'))
+    await user.keyboard('145')
+    expect(cursor()).toBe('Sekunde')
+    await clicked(user, 'Sekunde', 0)
     await user.tab()
+
     expect(cursor()).toBe('posle')
   })
 
