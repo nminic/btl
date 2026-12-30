@@ -1,4 +1,5 @@
 import { createPath } from 'react-router'
+import { isUnderneathASending } from '../pages/sent'
 
 /**
  * A PIECE OF THE PORTAL THAT IS NO LONGER ON THE SERVER, and the one reload that fetches the new one.
@@ -21,6 +22,11 @@ import { createPath } from 'react-router'
  * page reads the screen to send the reader back to (`pages/member/backAfterSignIn.ts`). A step through
  * the browser's own history has already moved the address, and a page with nothing under way is
  * already where it is going, so neither writes anything.
+ *
+ * <p><b>The level under a confirmation is not where the reader is going</b> (`pages/sent.ts`). While it
+ * is on its way he stands on the confirmation of what he has sent, and the entry of that page already
+ * carries it; written as his destination, the reload would show him the level and no confirmation. So
+ * nothing is written and the page is read again where it stands.
  *
  * <p><b>One entry for one document, however many presses wait for the reload</b> (review of PR 907, low).
  * The reload is not instant, and a reader who presses a second link before it lands starts a second
@@ -188,12 +194,15 @@ export function aLanguageIsChosen(to: string, stillThere: () => boolean, overtoo
 }
 
 /** A new entry or the entry replaced, where the router has one of the two under way, and nothing where
- *  it has a step through the browser's history or nothing at all. */
+ *  it has a step through the browser's history, the step under a confirmation or nothing at all. */
 function whereTheRouterGoes(underway: Underway): { where: Destination; push: boolean } | undefined {
   const where = underway.location
   const action = underway.historyAction
 
-  return underway.state === 'loading' && where !== undefined && (action === 'PUSH' || action === 'REPLACE')
+  return underway.state === 'loading' &&
+    where !== undefined &&
+    !isUnderneathASending(where.state) &&
+    (action === 'PUSH' || action === 'REPLACE')
     ? { where, push: action === 'PUSH' }
     : undefined
 }

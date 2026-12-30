@@ -1,5 +1,5 @@
-import { useCallback } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useCallback, useContext } from 'react'
+import { UNSAFE_DataRouterContext, useLocation, useNavigate } from 'react-router'
 
 /**
  * What a screen shows after it has sent something, and what lies under it when the reader
@@ -13,10 +13,23 @@ import { useLocation, useNavigate } from 'react-router'
  * itself, filled in and already sent. Pressing back offered a member the chance to send it
  * a second time.
  *
- * **How the level gets underneath.** The entry the form stands on is replaced by the level,
- * and the confirmation is then pushed on top of it. Two steps rather than one, because
- * there is no way to insert an entry beneath the one you are standing on: the browser only
- * ever replaces where you are or moves you somewhere new.
+ * **How the level gets underneath.** The entry the form stands on is replaced by the
+ * confirmation at once, that entry is then replaced by the level, and the confirmation is
+ * pushed on top of it. More than one step, because there is no way to insert an entry beneath
+ * the one you are standing on: the browser only ever replaces where you are or moves you
+ * somewhere new.
+ *
+ * **Why the steps after the first wait for one another.** The router moves to a screen only
+ * once that screen's piece is loaded (`app/screens.tsx`), and a second navigation started
+ * before then calls the first one off. Both used to be started in one breath, so for a level
+ * the reader had not opened yet the level was never written and the confirmation was pushed on
+ * top of the form: back led to the form, empty (measured 30.12.2026, 3 times of 3).
+ *
+ * **What the reader sees meanwhile is the confirmation.** The first step is to the address he
+ * is on, whose screen is there, so the form is gone before the level is asked for and cannot be
+ * sent a second time; the router then keeps the confirmation drawn until the level is loaded.
+ * The level itself is never drawn: the step off it follows in the same turn as its arrival,
+ * before React has drawn anything.
  *
  * **Why what was sent travels in the address rather than in the screen.** The second step
  * is a navigation, so the screen is drawn again from nothing and any answer it was holding
@@ -38,6 +51,20 @@ export function useSent(): unknown {
   return state === null ? undefined : Reflect.get(Object(state), 'sent')
 }
 
+/** The name of the mark on the step that writes the level under a confirmation. */
+const UNDERNEATH = 'underneathASending'
+
+/**
+ * Whether a navigation is the one that writes the level under a confirmation, read off its state.
+ *
+ * Asked by the reload after a deploy (`app/staleChunks.ts`): the reader is not on his way to that
+ * level, he is standing on the confirmation, so a piece found missing there reads the page again
+ * where it stands.
+ */
+export function isUnderneathASending(state: unknown): boolean {
+  return Reflect.get(Object(state), UNDERNEATH) === true
+}
+
 /**
  * Says that something has been sent, putting `level` under the confirmation.
  *
@@ -48,12 +75,26 @@ export function useSent(): unknown {
 export function useSend(): (level: string, sent: unknown) => void {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
+  /* The router itself, and only to be read: after a wait, what the screen that called has in
+     hand is where the reader was, and it may be gone altogether. */
+  const data = useContext(UNSAFE_DataRouterContext)
 
   return useCallback(
     (level: string, sent: unknown) => {
-      void navigate(level, { replace: true })
-      void navigate(`${pathname}${search}`, { state: { sent } })
+      const here = `${pathname}${search}`
+      /* A new object for every sending, so that arriving is told apart by identity. */
+      const underneath = { [UNDERNEATH]: true }
+
+      void navigate(here, { replace: true, state: { sent } })
+      void Promise.resolve(navigate(level, { replace: true, state: underneath })).then(() => {
+        /* Only where that step is where the reader now stands. Somebody who pressed back or a
+           link while the level was on its way called it off, and is left where he went. A level
+           whose piece failed to load is still arrived at, and the confirmation goes on top. */
+        if (data?.router.state.location.state === underneath) {
+          void navigate(here, { state: { sent } })
+        }
+      })
     },
-    [navigate, pathname, search],
+    [navigate, pathname, search, data],
   )
 }

@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { createBrowserRouter, Link, RouterProvider, useNavigate, type RouteObject } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useSend, useSent } from '../pages/sent'
 import { reloadOnceWhenAPieceIsGone } from './staleChunks'
 
 /* THE ENTRY OF THE HISTORY WRITTEN BEFORE THE RELOAD IS THE ONE THE ROUTER WOULD HAVE WRITTEN
@@ -206,5 +207,62 @@ describe('a second link pressed before the reload lands', () => {
       { url: GOING_TO, idx: 4, length: 1, keyIsTheLocations: true },
       { url: ELSEWHERE, idx: 4, length: 1, keyIsTheLocations: true },
     ])
+  })
+})
+
+/* THE LEVEL UNDER A CONFIRMATION (`pages/sent.ts`), its piece gone: the reader is not on his way
+   there. Read where it stands, the page is the confirmation again, since its entry carries what was
+   sent; written as his destination it would be the level, and he would not be told it went. */
+describe('a piece of the level under a confirmation is gone', () => {
+  function Sends() {
+    const confirm = useSend()
+    const sent = useSent()
+
+    return sent === undefined ? (
+      <button type="button" onClick={() => confirm('/sr/timovi', 'Morava')}>
+        Pošalji
+      </button>
+    ) : (
+      <h1>Poslato</h1>
+    )
+  }
+
+  it('reads the page again on the confirmation, with nothing written under it', async () => {
+    const vite = new EventTarget()
+
+    window.history.replaceState({ usr: null, key: 'standing', idx: 3 }, '', '/sr')
+
+    const router = createBrowserRouter([
+      { path: '/sr', element: <Sends /> },
+      { path: '/sr/timovi', lazy: aPieceThatIsGone(vite) },
+    ])
+
+    routers.push(router)
+    render(<RouterProvider router={router} />)
+
+    const before = window.history.length
+    const read: { url: string; usr: unknown; idx: unknown; length: number }[] = []
+    const page = {
+      addEventListener: (type: string, listener: (event: Event) => void) => vite.addEventListener(type, listener),
+      location: {
+        reload: () => {
+          read.push(readTheEntry('', before))
+        },
+      },
+      history: window.history,
+      performance: { getEntriesByType: () => [{ type: 'navigate' }] },
+    }
+
+    reloadOnceWhenAPieceIsGone(page, () => router.state.navigation)
+
+    await act(async () => {
+      screen.getByRole('button', { name: 'Pošalji' }).click()
+    })
+    await vi.waitFor(() => {
+      expect(read, 'the page was not read again').toHaveLength(1)
+    })
+
+    expect(read[0]).toMatchObject({ url: '/sr', usr: { sent: 'Morava' }, idx: 3, length: 0 })
+    expect(screen.getByRole('heading', { level: 1, name: 'Poslato' })).toBeVisible()
   })
 })
