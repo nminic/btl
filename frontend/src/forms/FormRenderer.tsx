@@ -49,6 +49,7 @@ import {
   validateForm,
 } from './validate'
 import './FormRenderer.css'
+import './togetherRow.css'
 
 type Props = {
   form: FormDef

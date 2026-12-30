@@ -33,6 +33,7 @@ import { renderAt } from '../../test/render'
 import { refused, serverThat } from '../../test/serverAnswers'
 import { setupUser } from '../../test/user'
 import { ReportResult } from './ReportResult'
+import { proofBox } from '../../test/proof'
 
 /** Somebody signed in, since the form is only for members. */
 const ME = '000007'
@@ -222,7 +223,7 @@ describe('a result reported this way', () => {
     await user.type(await screen.findByLabelText(/Sati/), '3')
     await user.type(screen.getByLabelText(/Minuti/), '41')
     await user.type(screen.getByLabelText(/Sekunde/), '12')
-    await user.type(screen.getByLabelText(/Link ka zvaničnim/), said)
+    await user.type(await proofBox(user, 'Link'), said)
   }
 
   /** What `fillIn` types, in seconds. */
@@ -321,7 +322,7 @@ describe('a result reported this way', () => {
         screen.getByLabelText(/Slika kao dokaz/),
         new File(['proba'], 'sat.jpg', { type: 'image/jpeg' }),
       )
-      await user.type(screen.getByLabelText(/Komentar/), 'Snimak sa sata, bez zvanicne liste')
+      await user.type(await proofBox(user, 'Komentar'), 'Snimak sa sata, bez zvanicne liste')
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
       await screen.findByRole('heading', { level: 1 })
 
@@ -364,7 +365,7 @@ describe('a result reported this way', () => {
       await user.type(screen.getByLabelText(/Minuti/), '41')
       await user.type(screen.getByLabelText(/Sekunde/), '12')
       expect(screen.getByLabelText(/Link ka zvaničnim/), 'with nothing else the link is asked for').toBeRequired()
-      await user.type(screen.getByLabelText(/Komentar/), 'Sat je stao, vreme je sa telefona.')
+      await user.type(await proofBox(user, 'Komentar'), 'Sat je stao, vreme je sa telefona.')
       expect(screen.getByLabelText(/Link ka zvaničnim/), 'words did not let the link go').not.toBeRequired()
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
@@ -392,7 +393,7 @@ describe('a result reported this way', () => {
       await user.type(screen.getByLabelText(/Sekunde/), '12')
 
       if (comment !== '') {
-        await user.type(screen.getByLabelText(/Komentar/), comment)
+        await user.type(await proofBox(user, 'Komentar'), comment)
       }
 
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
@@ -874,7 +875,7 @@ describe('a race, which has a name of its own since 23.08.2026', () => {
       await user.type(await screen.findByLabelText(/Sati/), '3')
       await user.type(screen.getByLabelText(/Minuti/), '30')
       await user.type(screen.getByLabelText(/Sekunde/), '0')
-      await user.type(screen.getByLabelText(/Link ka zvaničnim/), 'https://primer.rs/rezultati')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
       await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
 
       await screen.findByRole('heading', { name: 'Rezultat je poslat' })
@@ -912,7 +913,7 @@ describe('a race, which has a name of its own since 23.08.2026', () => {
     await user.type(await screen.findByLabelText(/Sati/), '3')
     await user.type(screen.getByLabelText(/Minuti/), '30')
     await user.type(screen.getByLabelText(/Sekunde/), '0')
-    await user.type(screen.getByLabelText(/Link ka zvaničnim/), 'https://primer.rs/rezultati')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
     await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
 
     /* The confirmation really is on screen, so what follows is asked of a screen that
@@ -944,7 +945,7 @@ describe('a race, which has a name of its own since 23.08.2026', () => {
       await user.type(await screen.findByLabelText(/Sati/), '0')
       await user.type(screen.getByLabelText(/Minuti/), '0')
       await user.type(screen.getByLabelText(/Sekunde/), '0')
-      await user.type(screen.getByLabelText(/Link ka zvaničnim/), 'https://primer.rs/rezultati')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
       await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
 
       expect(screen.getByText(/ne mogu svi biti nula/)).toBeVisible()
@@ -981,7 +982,7 @@ describe('a race, which has a name of its own since 23.08.2026', () => {
       await user.type(await screen.findByLabelText(/Sati/), '3')
       await user.type(screen.getByLabelText(/Minuti/), '30')
       await user.type(screen.getByLabelText(/Sekunde/), '0')
-      await user.type(screen.getByLabelText(/Link ka zvaničnim/), 'https://primer.rs/rezultati')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
       await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
 
       await screen.findByRole('heading', { name: 'Rezultat je poslat' })
@@ -1010,7 +1011,7 @@ describe('a race, which has a name of its own since 23.08.2026', () => {
       await user.type(await screen.findByLabelText(/Sati/), '3')
       await user.type(screen.getByLabelText(/Minuti/), '30')
       await user.type(screen.getByLabelText(/Sekunde/), '0')
-      await user.type(screen.getByLabelText(/Link ka zvaničnim/), 'https://primer.rs/rezultati')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
       await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
 
       await screen.findByRole('heading', { name: 'Rezultat je poslat' })

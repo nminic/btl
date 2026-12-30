@@ -329,6 +329,9 @@ describe('a sentence with a value put into it', () => {
       /* The screen „Timovi” (20.12.2026) names a column, a kind, a ground, a field and a title of moderation by
          the key of a closed list (`teamTableList.ts`), words of the portal and never a number. */
       '? (TeamTable.tsx)',
+      /* What is wrong with a time that is not missing and not past its box: the sentence comes from the form, and takes no
+         value today. */
+      '? (TimeRow.tsx)',
       /* The sentence a bare number gets from the decision route, chosen by
          `whatABareNumberSays` and handed the number: „Ništa nije sačuvano (greška {status}). Pokušaj ponovo za koji minut."
          It stood under `PendingQueue.tsx` until R1 of the results flows, when the line that
@@ -602,6 +605,9 @@ describe('a sentence with a value put into it', () => {
       'eventTable.work.sentBy <- formatNumericDate',
       'eventTable.work.waiting',
       'form.pasteCut',
+      /* The most a box of a time takes, in figures at the end of the sentence. */
+      'form.runTime.hoursPast',
+      'form.runTime.minutesPast',
       'form.suggested',
       /* The box „Google kalendar” (26.12.2026): a day and an hour after a colon, in figures. */
       'googleCalendar.lastWritten <- formatMoment',
@@ -782,6 +788,12 @@ describe('a sentence with a value put into it', () => {
       /* `newResult.donePoints` stood here until 28.09.2026, when the confirmation of a
          result stopped printing what the run was worth (owner: „Ne vidim razlog da se
          ispisuju bilo kome prilikom unosa parametara prijave rezultata"). */
+      /* What stands under the time of a result (30.12.2026): a time and a pace in figures, and the limit of the race in the words
+         of a limit (`limitInWords`). And what proved it, after a colon, so each stands in the nominative. */
+      'newResult.proofGiven <- formatList',
+      'newResult.timeAndPace <- formatPace',
+      'newResult.tooFast',
+      'newResult.tooLong',
       /* THE WRITTEN PAGES (23.12.2026): their versions in the administration and what a visitor reads of them. A page is always
          named after a colon and a section inside quotation marks, both in the nominative; a version is a number after its own
          noun; a day stands after „od”, „do” or a participle, where the genitive of the month is what is wanted in a sentence

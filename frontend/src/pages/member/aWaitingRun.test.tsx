@@ -10,6 +10,7 @@ import { serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { myOwnRecordFromMe, whoIAm } from '../../test/theAnswer'
 import { setupUser } from '../../test/user'
+import { proofBox } from '../../test/proof'
 
 /**
  * A RUN THAT STILL WAITS, CHANGED OR TAKEN BACK BY ITS MEMBER (owner, 27.12.2026: „Zasto to ne bi odmah radio?").
@@ -357,7 +358,7 @@ describe('a run that waits, changed', () => {
     expect(await screen.findByLabelText(/^Naziv trke/, undefined, SOON)).toBeVisible()
     expect(screen.queryByText(/Poslata slika/)).toBeNull()
 
-    await user.upload(screen.getByLabelText(/^Slika kao dokaz/), new File(['x'], 'sat.png', { type: 'image/png' }))
+    await user.upload(await proofBox(user, 'Slika'), new File(['x'], 'sat.png', { type: 'image/png' }))
     await user.click(send())
     await screen.findByRole('heading', { name: 'Prijava je izmenjena' }, SOON)
 
@@ -407,7 +408,7 @@ describe('a run that waits, changed', () => {
 
     write = refused
     renderAt(`${NEW}?izmena=91`, 'competitor', ME, undefined, TODAY)
-    await user.type(await screen.findByLabelText(/^Komentar/, undefined, SOON), ' Još reči.')
+    await user.type(await proofBox(user, 'Komentar'), ' Još reči.')
     runs = [FIRST]
 
     const read = reads('/api/me/result-submissions')

@@ -12,6 +12,9 @@ import { myOwnRecordFromMe, whoIAm } from '../../test/theAnswer'
 import { setupUser } from '../../test/user'
 import { SLOW } from '../../test/slow'
 import { typeATownTheCodebookKnows } from '../../test/town'
+import { proofBox } from '../../test/proof'
+import results from '../../test/mock/results.json'
+import sr from '../../i18n/sr.json'
 
 /**
  * The form a result is entered on from a profile, away from the calendar.
@@ -89,8 +92,15 @@ function offered(): string[] {
         .map((one) => one.textContent ?? '')
 }
 
-/** The four the calendar fills in, by the name each is asked under. */
+/** The four a race of a length fills in, by the name each is asked under. */
 const FILLED = [/^Datum/, /^Dužina/, /^Uspon/, /^Spust/] as const
+
+/** What the line of the chosen race says, in its order: its name, then its day and its length. */
+function chosenRace(): (string | null)[] {
+  return [...must(document.querySelector('.form__chosen .race-line__words'), 'the line of the chosen race').children].map(
+    (one) => one.textContent,
+  )
+}
 
 /* One event and a way of shaping a race under it, for the cases that ask what a
    race is offered by. Written here rather than inside one of them, because two
@@ -191,7 +201,7 @@ async function theRestOfANewRun(user: ReturnType<typeof setupUser>): Promise<voi
   await user.type(screen.getByLabelText('Sati'), '0')
   await user.type(screen.getByLabelText('Minuti'), '45')
   await user.type(screen.getByLabelText('Sekunde'), '0')
-  await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/seoska')
+  await user.type(await proofBox(user, 'Link'), 'https://primer.rs/seoska')
   await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 }
 
@@ -256,12 +266,12 @@ describe('a race chosen from the list', () => {
       await user.click(first(within(screen.getByRole('list', { name: '' })).getAllByRole('button')))
 
       /* The race answered for its own measures, which is what choosing one does. */
-      expect(screen.getByLabelText(/^Dužina/)).not.toHaveValue('')
+      expect(chosenRace()).toEqual(['Gradska liga, kolo 10', '8. 8. 2027. · 10,5 km'])
 
       await user.type(screen.getByLabelText('Sati'), '0')
       await user.type(screen.getByLabelText('Minuti'), '50')
       await user.type(screen.getByLabelText('Sekunde'), '0')
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/r')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/r')
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
       await screen.findByRole('heading', { name: 'Rezultat je poslat' }, SOON)
@@ -279,8 +289,8 @@ describe('a race chosen from the list', () => {
     }
   }, SLOW)
 
-  it('is gone the moment the name is typed over, and the request carries none', async () => {
-    /* The link breaks when the name is edited (owner, 23.08.2026), and the race goes with the
+  it('is gone the moment „Promeni" is pressed, and the request carries none', async () => {
+    /* The link breaks when the race is let go of (owner, 23.08.2026, and 30.12.2026 of the button), and the race goes with the
        measures. What the request must then carry is NO race and not an empty one (measured in
        review, 31.08.2026). The EVENT he chose stays chosen: a race named for himself on an event of
        the calendar is a new race on that event (PDL P9, 19.10.2026), so the key of the event goes
@@ -293,7 +303,8 @@ describe('a race chosen from the list', () => {
       await onTheEvent(user)
       await user.type(raceName(), 'kolo')
       await user.click(first(within(screen.getByRole('list', { name: '' })).getAllByRole('button')))
-      await user.type(raceName(), ' po svome')
+      await user.click(screen.getByRole('button', { name: 'Promeni' }))
+      await user.type(raceName(), 'Gradska liga, kolo 10 po svome')
 
       expect(inputElement(screen.getByLabelText(/^Dužina/)).value).toBe('')
       expect(screen.queryByLabelText('Mesto'), 'a run on a chosen event asks for a town').toBeNull()
@@ -305,7 +316,7 @@ describe('a race chosen from the list', () => {
       await user.type(screen.getByLabelText('Sati'), '0')
       await user.type(screen.getByLabelText('Minuti'), '52')
       await user.type(screen.getByLabelText('Sekunde'), '10')
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/r')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/r')
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
       await screen.findByRole('heading', { name: 'Rezultat je poslat' }, SOON)
@@ -393,7 +404,7 @@ describe('the list of races under the name of an event', () => {
 
       await user.click(first(within(screen.getByRole('list', { name: '' })).getAllByRole('button')))
 
-      expect(raceName(), 'the box took a name the row never showed').toHaveValue('Gradska liga, kolo 3')
+      expect(chosenRace()[0], 'the line names a race the row never showed').toBe('Gradska liga, kolo 3')
     } finally {
       held.stop()
     }
@@ -690,84 +701,19 @@ describe('a race chosen out of that list', () => {
     return words
   }
 
-  it('writes only the name of the event, and fills the four the race carries', async () => {
-    /* Owner: „u polje Naziv događaja se upisuje samo naziv (Beogradski maraton),
-       a sva ostala naredna polja (Datum, Dužina, Uspon, Spust) se popune i
-       naprave disabled". */
+  it('stands on one line in place of the fields it filled, and leaves the time to be typed', async () => {
+    /* Owner, 30.12.2026, chosen between the outcomes offered: one line with what the race is and the button „Promeni", in
+       place of the four locked fields of 23.08.2026. Gone as well are the event and the kind, which the race answers for. */
     const user = setupUser()
     const words = await choose(user)
 
-    expect(raceName()).toHaveValue(must(words.split(' – ')[0], 'the name in the row'))
-
-    for (const asked of FILLED) {
-      const box = screen.getByLabelText(asked)
-
-      expect(box, `${String(asked)} was not filled from the race`).not.toHaveValue('')
-      /* Held and not switched off, which is three separate things and each is
-         worth asking for. Written as `disabled` for one day, and a round measured
-         what that costs on 23.08.2026: Tab went from „Naziv dogadjaja" straight to
-         „Sati" and the four filled boxes were not on the way at all, with nothing
-         said about any of them (PDL: „Odbijeno, ne ugaseno"). */
-      expect(box, `${String(asked)} is not said to be held`).toHaveAttribute(
-        'aria-disabled',
-        'true',
-      )
-      expect(box, `${String(asked)} may still be typed into`).toHaveAttribute('readonly')
-      expect(box, `${String(asked)} is out of the keyboard's path`).not.toBeDisabled()
+    expect(chosenRace()).toEqual([must(words.split(' – ')[0], 'the name in the row'), '4. 4. 2027. · 42,2 km'])
+    for (const covered of [/^Događaj/, /^Naziv trke/, /^Vrsta trke/, ...FILLED]) {
+      expect(screen.queryByLabelText(covered), `${String(covered)} is drawn beside the line`).toBeNull()
     }
 
-    /* And typing into one changes nothing, which is the half `readOnly` promises
-       and `aria-disabled` only announces. */
-    const held = screen.getByLabelText(FILLED[1] ?? /^Dužina/)
-    const was = must(inputElement(held).value, 'what the race filled in')
-
-    await user.type(held, '999')
-
-    /* Read back as text, because the box is text since 02.10.2026: a number box takes
-       a comma as well as a dot (owner, „Polje za broj prima i zarez i tacku"), which a
-       `type="number"` box cannot, so what the control holds is a string. */
-    expect(held, 'a held box took what was typed into it').toHaveValue(was)
-
-    /* The time is still the member's to type: it is the one thing the calendar
-       does not know. */
-    expect(screen.getByLabelText(/^Sati/)).toBeEnabled()
-    expect(offered(), 'the list stayed open over the fields it had just filled').toEqual([])
-  })
-
-  it('locks the calendar beside the date as well as the box itself', async () => {
-    /* A date that cannot be typed and can still be pressed out of a calendar is
-       a locked field with a way round it. */
-    const user = setupUser()
-
-    await choose(user)
-
-    const field = htmlElement(
-      must(screen.getByLabelText(/^Datum/).closest('.field'), 'the date field'),
-    )
-
-    const opener = within(field).getByRole('button', { name: 'Otvori kalendar' })
-
-    /* Reachable and refused, like the box beside it: `disabled` would take it out
-       of the keyboard's path and say nothing. */
-    expect(opener).toHaveAttribute('aria-disabled', 'true')
-    expect(opener).not.toBeDisabled()
-
-    await user.click(opener)
-
-    /* Asked of the sheet itself, and of what the button says about itself. It was
-       asked of `role="application"` for a day, and `DatePicker.tsx` carries no
-       `role` at all, so the query answered `null` whether the calendar was open or
-       shut: the test was green while the button was opening a calendar over a date
-       nobody could change. Measured 23.08.2026, and the sheet counted thirty-one
-       days while the test said there was none. */
-    expect(
-      field.querySelector('.datepicker__pop'),
-      'the calendar opened over a date the portal filled in',
-    ).toBeNull()
-    expect(opener, 'the button says it opened something').toHaveAttribute(
-      'aria-expanded',
-      'false',
-    )
+    expect(screen.getByLabelText('Sati')).toHaveFocus()
+    expect(offered(), 'the list stayed open').toEqual([])
   })
 
   it('never takes the cursor out of the box it is typed in', async () => {
@@ -796,29 +742,56 @@ describe('a race chosen out of that list', () => {
        have taken with it. */
     await user.click(first(within(list).getAllByRole('button')))
 
-    expect(raceName()).toHaveFocus()
+    expect(chosenRace()[0]).toBe('Beogradski maraton')
     expect(offered()).toEqual([])
   })
 
-  it('hands all four back, empty, the moment the name is edited', async () => {
-    /* Owner: „Naziv događaja mogu da editujem, ali onda puca konekcija sa ostalim
-       poljima". Emptied and not merely unlocked, which is what he chose when
-       asked: a name typed freely must not stand over somebody else's date and
-       distance. */
+  it('hands all four back, empty, with the name, the moment „Promeni" is pressed, and the cursor to the name', async () => {
+    /* Owner, 23.08.2026: „Naziv događaja mogu da editujem, ali onda puca konekcija sa ostalim poljima". Emptied and not
+       merely unlocked, which is what he chose when asked. The event he chose stays. */
     const user = setupUser()
 
     await choose(user)
-    await user.type(raceName(), ' i po')
+    await user.click(screen.getByRole('button', { name: 'Promeni' }))
 
     for (const asked of FILLED) {
       const box = screen.getByLabelText(asked)
 
-      /* Read off the box rather than through `toHaveValue`, which answers `null`
-         for an empty number and `''` for an empty text box, and these four are
-         both kinds. */
       expect(inputElement(box).value, `${String(asked)} kept what the race had`).toBe('')
-      expect(box, `${String(asked)} is still locked`).toBeEnabled()
+      expect(box, `${String(asked)} is still locked`).not.toHaveAttribute('readonly')
     }
+
+    expect(raceName()).toHaveValue('')
+    expect(raceName()).toHaveFocus()
+    expect(eventName()).toHaveValue('Beogradski maraton')
+  })
+})
+
+describe('the date a correction holds', () => {
+  it('takes nothing that is typed, and opens no calendar', async () => {
+    /* A date that cannot be typed and can still be pressed out of a calendar is a locked field with a way round it. Held and
+       not switched off, so the keyboard still reaches it (PDL: „Odbijeno, ne ugašeno"). */
+    const user = setupUser()
+    const counted = must(results.find((one) => one.memberNumber === ME), 'a counted result of the member')
+
+    renderAt(`${NEW}?ispravka=${String(counted.id)}`, 'competitor', ME, undefined, TODAY)
+
+    const box = await screen.findByLabelText(/^Datum trke/, undefined, SOON)
+    const was = inputElement(box).value
+    const field = htmlElement(must(box.closest('.field'), 'the date field'))
+    const opener = within(field).getByRole('button', { name: 'Otvori kalendar' })
+
+    expect(box).toHaveAttribute('aria-disabled', 'true')
+    expect(box).toHaveAttribute('readonly')
+    expect(box).not.toBeDisabled()
+    await user.type(box, '999')
+    expect(box).toHaveValue(was)
+
+    expect(opener).toHaveAttribute('aria-disabled', 'true')
+    expect(opener).not.toBeDisabled()
+    await user.click(opener)
+    expect(field.querySelector('.datepicker__pop'), 'the calendar opened over a held date').toBeNull()
+    expect(opener).toHaveAttribute('aria-expanded', 'false')
   })
 })
 
@@ -959,7 +932,7 @@ describe('the event a result is run at, which the form asks first', () => {
       await user.type(screen.getByLabelText('Sati'), '0')
       await user.type(screen.getByLabelText('Minuti'), '45')
       await user.type(screen.getByLabelText('Sekunde'), '0')
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/seoska')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/seoska')
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
       await screen.findByRole('heading', { name: 'Rezultat je poslat' }, SOON)
@@ -975,8 +948,7 @@ describe('the event a result is run at, which the form asks first', () => {
   }, SLOW)
 
   it('lets go of the race of the event he leaves, when he names a new event over a chosen one', async () => {
-    /* `FormRenderer.onType` empties what the event's FOLLOWERS were filled with, not only the event's
-       own: a race of the calendar chosen under „Gradska liga” is a race of that event, and once he
+    /* The event is under the line of the race, so the race is let go of first (30.12.2026). A race of the calendar chosen under „Gradska liga” is a race of that event, and once he
        types a new event over it the run is no longer on that race. Left linked, the body would go
        on the old event's race by its key (review of PR 581, F13). */
     const user = setupUser()
@@ -987,6 +959,7 @@ describe('the event a result is run at, which the form asks first', () => {
       await onTheEvent(user)
       await user.type(raceName(), 'kolo 8')
       await user.click(first(within(screen.getByRole('list', { name: '' })).getAllByRole('button')))
+      await user.click(screen.getByRole('button', { name: 'Promeni' }))
       await user.clear(eventName())
       await user.type(eventName(), 'Seoska trka')
       await theRestOfANewRun(user)
@@ -1063,7 +1036,7 @@ describe('the event a result is run at, which the form asks first', () => {
       await user.type(screen.getByLabelText('Sati'), '0')
       await user.type(screen.getByLabelText('Minuti'), '45')
       await user.type(screen.getByLabelText('Sekunde'), '0')
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/gradska')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/gradska')
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
       await screen.findByRole('heading', { name: 'Rezultat je poslat' }, SOON)
@@ -1122,7 +1095,7 @@ describe('the event a result is run at, which the form asks first', () => {
       await user.type(screen.getByLabelText('Sati'), '0')
       await user.type(screen.getByLabelText('Minuti'), '45')
       await user.type(screen.getByLabelText('Sekunde'), '0')
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/seoska')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/seoska')
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
       expect(
@@ -1135,49 +1108,27 @@ describe('the event a result is run at, which the form asks first', () => {
 })
 
 describe('a picture attached to a result', () => {
-  /** The row the picture is asked for in. */
-  function photoField(): HTMLElement {
-    return htmlElement(
-      must(screen.getByLabelText(/Slika kao dokaz/).closest('.field'), 'the picture field'),
-    )
-  }
-
-  it('offers no way out while there is nothing to undo', async () => {
-    renderAt(NEW, 'competitor', ME, undefined, TODAY)
-
-    await screen.findByLabelText(/^Naziv trke/)
-
-    expect(within(photoField()).queryByRole('button', { name: 'Obriši' })).toBeNull()
-  })
-
   it('is taken back off again, from the browser as well as from the form', async () => {
-    /* Owner, 23.08.2026: „jer trenutno ne mogu da odustanem od slanja slike".
-       Both halves, because a file box holds its own copy of what was chosen and
-       nothing but the browser may write to it: emptying our value alone leaves
-       the name of the file standing beside a field that thinks it is empty. */
+    /* Owner, 23.08.2026: „jer trenutno ne mogu da odustanem od slanja slike". The way out is the cross that closes the
+       field since 30.12.2026, so opened again the field holds nothing, in our value or in the browser's own. */
     const user = setupUser()
 
     renderAt(NEW, 'competitor', ME, undefined, TODAY)
 
-    const box = await screen.findByLabelText(/Slika kao dokaz/)
+    const box = await proofBox(user, 'Slika')
 
     await user.upload(box, new File(['proba'], 'dokaz.jpg', { type: 'image/jpeg' }))
-
-    const gone = within(photoField()).getByRole('button', { name: 'Obriši' })
-
     expect(inputElement(box).files).toHaveLength(1)
 
-    await user.click(gone)
+    await user.click(screen.getByRole('button', { name: 'Ukloni sliku' }))
 
-    const after = screen.getByLabelText(/Slika kao dokaz/)
-
-    expect(inputElement(after).files).toHaveLength(0)
-    expect(within(photoField()).queryByRole('button', { name: 'Obriši' })).toBeNull()
+    expect(screen.queryByLabelText(/^Slika kao dokaz/)).toBeNull()
+    expect(inputElement(await proofBox(user, 'Slika')).files).toHaveLength(0)
   })
 })
 
 describe('where the cursor stands after a press that takes the control away', () => {
-  it('puts it back in the box when a race is chosen with the keyboard', async () => {
+  it('puts it on the first thing still to be filled when a race is chosen with the keyboard', async () => {
     /* The row is taken off the page in the same stroke that presses it, so what was
        standing on it falls to the document and a screen reader reads that as leaving
        the form: the whole page to walk again (WCAG 2.2 SC 2.4.3). Measured on
@@ -1202,193 +1153,42 @@ describe('where the cursor stands after a press that takes the control away', ()
 
     await user.keyboard('{Enter}')
 
-    expect(document.activeElement, 'the cursor fell out of the form').toBe(box)
-    /* And the press did what it was for, so this is not a guard over a button that
-       does nothing. */
-    expect(box).toHaveValue('Beogradski maraton')
+    /* The box went with the list since 30.12.2026, so the cursor goes on to the time. */
+    expect(document.activeElement, 'the cursor fell out of the form').toBe(screen.getByLabelText('Sati'))
+    expect(chosenRace()[0]).toBe('Beogradski maraton')
   })
 
-  it('puts it back in the box when the picture is taken away', async () => {
-    /* The same fault at the other button of this batch: „Obriši" stops being drawn
-       and the box beside it is remounted in the same stroke, so the cursor had
-       nowhere to stand. Measured on 23.08.2026, before: `document.activeElement`
-       was `<body>` after the press. */
+  it('puts it on the button the picture was opened with when the picture is taken away', async () => {
     const user = setupUser()
 
     renderAt(NEW, 'competitor', ME, undefined, TODAY)
 
-    const picture = await screen.findByLabelText(/Slika kao dokaz/)
+    await user.upload(await proofBox(user, 'Slika'), new File(['proba'], 'dokaz.jpg', { type: 'image/jpeg' }))
+    await user.click(screen.getByRole('button', { name: 'Ukloni sliku' }))
 
-    await user.upload(picture, new File(['proba'], 'dokaz.jpg', { type: 'image/jpeg' }))
-    await user.click(
-      within(
-        htmlElement(must(picture.closest('.field'), 'the picture field')),
-      ).getByRole('button', { name: 'Obriši' }),
-    )
-
-    expect(document.activeElement, 'the cursor fell out of the form').toBe(
-      screen.getByLabelText(/Slika kao dokaz/),
-    )
+    expect(screen.getByRole('button', { name: 'Slika' })).toHaveFocus()
   })
 })
 
-describe('a message about a field the form has stopped asking for', () => {
-  it('goes when the picture that freed it goes, and when one arrives', async () => {
-    /* Both directions of the rulebook's article „Dokazi", and the „Obriši" button of this batch is what
-       makes the first of them a thing a member can do in one press.
-
-       Attach a picture and the comment becomes obligatory while the link stops
-       being; take it back and both turn round again. Until 23.08.2026 only the
-       field that was touched had its message cleared, so „Ovo polje je obavezno."
-       stood under a field the form was no longer asking about, and the summary over
-       it said the same (WCAG 2.2 SC 3.3.1). */
+describe('a badly written link', () => {
+  it('is still said to be one after a picture has made it optional', async () => {
+    /* Measured on 23.08.2026 with a wider fix in place: the message went with the obligation, the next press wrote it
+       again, and in between the screen said the shape had been put right. The premise is measured beside it. */
     const user = setupUser()
 
     renderAt(NEW, 'competitor', ME, undefined, TODAY)
-
-    await user.type(await screen.findByLabelText(/^Naziv trke/), 'Probna trka')
+    await user.type(await proofBox(user, 'Link'), 'trka.rs/rezultati')
     await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
-    /* The link is obligatory as the form is written, so it is refused. */
-    const underLink = () =>
-      within(htmlElement(must(screen.getByLabelText(/^Link/).closest('.field'), 'the link field')))
+    const said = sr.form.proof.linkShape
 
-    expect(underLink().getByText('Ovo polje je obavezno.')).toBeVisible()
-
-    await user.upload(
-      screen.getByLabelText(/Slika kao dokaz/),
-      new File(['proba'], 'dokaz.jpg', { type: 'image/jpeg' }),
-    )
-
-    expect(
-      underLink().queryByText('Ovo polje je obavezno.'),
-      'the link is still refused after a picture freed it',
-    ).toBeNull()
-
-    /* And the other way: the comment is what the picture makes obligatory. */
-    await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
-
-    const underComment = () =>
-      within(
-        htmlElement(must(screen.getByLabelText(/Komentar/).closest('.field'), 'the comment field')),
-      )
-
-    expect(underComment().getByText('Ovo polje je obavezno.')).toBeVisible()
-
-    await user.click(
-      within(
-        htmlElement(
-          must(screen.getByLabelText(/Slika kao dokaz/).closest('.field'), 'the picture field'),
-        ),
-      ).getByRole('button', { name: 'Obriši' }),
-    )
-
-    expect(
-      underComment().queryByText('Ovo polje je obavezno.'),
-      'the comment is still refused after the picture went',
-    ).toBeNull()
-  })
-
-  it('comes back the moment the field is asked for again, without another press', async () => {
-    /* The other half of what the derivation says about itself, and it is worth
-       measuring rather than believing: the message is not thrown away when a field
-       is freed, it is not drawn while the field is free. So the picture that freed
-       the link is taken back and the message is there again, over a field nobody
-       has touched in between and without the form being sent a second time.
-
-       Written after a round on 23.08.2026 measured the same sentence in a comment
-       and found it false: while the message was also being swept out of the state
-       when a picture arrived, there was nothing left to come back. */
-    const user = setupUser()
-
-    renderAt(NEW, 'competitor', ME, undefined, TODAY)
-
-    await user.type(await screen.findByLabelText(/^Naziv trke/), 'Probna trka')
-    await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
-
-    const underLink = () =>
-      within(htmlElement(must(screen.getByLabelText(/^Link/).closest('.field'), 'the link field')))
-    const picture = () =>
-      within(
-        htmlElement(
-          must(screen.getByLabelText(/Slika kao dokaz/).closest('.field'), 'the picture field'),
-        ),
-      )
-
-    expect(underLink().getByText('Ovo polje je obavezno.')).toBeVisible()
-
-    await user.upload(
-      screen.getByLabelText(/Slika kao dokaz/),
-      new File(['proba'], 'dokaz.jpg', { type: 'image/jpeg' }),
-    )
-
-    expect(underLink().queryByText('Ovo polje je obavezno.')).toBeNull()
-
-    await user.click(picture().getByRole('button', { name: 'Obriši' }))
-
-    expect(
-      underLink().getByText('Ovo polje je obavezno.'),
-      'the link is obligatory again and the screen says nothing about it',
-    ).toBeVisible()
-    /* And it is the same message the next press would write, so nothing here is
-       telling the reader something the form does not think. */
-    expect(screen.getByLabelText(/^Link/)).toHaveAttribute('aria-required', 'true')
-  })
-})
-
-describe('an error that is not about a field being obligatory', () => {
-  it('survives the picture that made the field optional', async () => {
-    /* The other half of the rule above, and the one a wider fix would have taken
-       with it: a badly written address is still badly written after a picture has
-       made it optional. Measured on 23.08.2026 with the wider fix in place: the
-       message went, the next press refused the form and wrote it again, and in
-       between the screen said the shape had been put right.
-
-       The premise is measured beside it, because without that this test passes on a
-       form where the picture frees nothing at all: the link has to stop being
-       obligatory for there to be anything here worth asking. */
-    const user = setupUser()
-
-    renderAt(NEW, 'competitor', ME, undefined, TODAY)
-
-    await user.type(await screen.findByLabelText(/^Naziv trke/), 'Probna trka')
-    await user.type(screen.getByLabelText(/^Link/), 'trka.rs/rezultati')
-    await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
-
-    expect(screen.getByText('Vrednost nije u očekivanom obliku.')).toBeVisible()
+    expect(screen.getByText(said)).toBeVisible()
     expect(screen.getByLabelText(/^Link/)).toHaveAttribute('aria-required', 'true')
 
-    await user.upload(
-      screen.getByLabelText(/Slika kao dokaz/),
-      new File(['proba'], 'dokaz.jpg', { type: 'image/jpeg' }),
-    )
+    await user.upload(await proofBox(user, 'Slika'), new File(['proba'], 'dokaz.jpg', { type: 'image/jpeg' }))
 
-    expect(
-      screen.getByLabelText(/^Link/),
-      'the picture did not free the link, so this test asks nothing',
-    ).not.toHaveAttribute('aria-required')
-    expect(
-      screen.getByText('Vrednost nije u očekivanom obliku.'),
-      'the shape stopped being wrong when the field stopped being obligatory',
-    ).toBeVisible()
-  })
-})
-
-describe('the foot of the form', () => {
-  it('asks for the link, then the picture, then the comment', async () => {
-    /* Owner, 23.08.2026: „Slika kao dokaz treba da se nađe iznad komentara, a
-       ispod linka ka zvaničnim rezultatima". The picture is the reason the
-       comment becomes obligatory (the rulebook's article „Dokazi"), so it stands before it. */
-    renderAt(NEW, 'competitor', ME, undefined, TODAY)
-
-    await screen.findByLabelText(/^Naziv trke/)
-
-    const asked = [...document.querySelectorAll('.field__label')].map(
-      (one) => one.textContent ?? '',
-    )
-    const foot = asked.slice(-3).map((one) => one.replace(/\s*\(neobavezno\)\s*$/, '').trim())
-
-    expect(foot).toEqual(['Link ka zvaničnim rezultatima', 'Slika kao dokaz', 'Komentar'])
+    expect(screen.getByLabelText(/^Link/)).not.toHaveAttribute('aria-required')
+    expect(screen.getByText(said)).toBeVisible()
   })
 })
 
@@ -1436,6 +1236,34 @@ describe('a run sent back, opened again by its address', () => {
       expect(await screen.findByText(/Link ne otvara rezultate/, undefined, SOON)).toBeVisible()
       expect(screen.getByLabelText(/^Naziv trke/)).toHaveValue('Trka za proveru')
     } finally {
+      route.stop()
+    }
+  }, SLOW)
+
+  it('shows a field that is refused although the race on the line filled it', async () => {
+    /* The day of a race whose season has closed since the run was sent (PDL P9, 19.10.2026) is refused, and the day is one
+       of the fields the one line stands in for: under the line the form would say no and never why. */
+    const user = setupUser()
+    const route = recording([{ ...SENT_BACK, raceId: 9130, raceName: 'Gradska liga, kolo 1', raceDate: '2026-03-10', eventId: 9002, eventName: 'Gradska liga', eventKind: 'race' }])
+    const held = calendar()
+
+    try {
+      renderAt(`${NEW}?ponovo=77`, 'competitor', ME, undefined, TODAY)
+      await screen.findByText(/Link ne otvara rezultate/, undefined, SOON)
+
+      expect(chosenRace()).toEqual(['Gradska liga, kolo 1', '10. 3. 2026. · 10,5 km'])
+      expect(screen.queryByLabelText(/^Datum trke/)).toBeNull()
+
+      await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
+
+      const day = screen.getByLabelText(/^Datum trke/)
+
+      expect(day).toHaveAccessibleDescription(/Datum mora da bude u tekućoj sezoni\./)
+      expect(day).toHaveFocus()
+      expect(raceName()).toHaveValue('Gradska liga, kolo 1')
+      expect(route.sent()).toEqual([])
+    } finally {
+      held.stop()
       route.stop()
     }
   }, SLOW)
@@ -1602,9 +1430,12 @@ describe('the measures of a result entered away from the calendar', () => {
     expect(measured.contains(timed)).toBe(false)
     expect(measured.compareDocumentPosition(timed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0)
     /* And the boxes above and below them stand on no line, as they did before the lines. */
-    for (const stands of [/^Naziv trke/, /^Datum trke/, /^Link ka zvaničnim/, /^Komentar/]) {
-      expect(screen.getByLabelText(stands).closest('.form__row')).toBeNull()
-    }
+    expect(raceName().closest('.form__row')).toBeNull()
+    expect(screen.getByRole('group', { name: 'Dokaz' }).closest('.form__row')).toBeNull()
+    /* The day and the kind share one of their own (30.12.2026). */
+    expect(screen.getByLabelText(/^Datum trke/).closest('.form__row')).toBe(
+      screen.getByLabelText(/^Vrsta trke/).closest('.form__row'),
+    )
   })
 
   /**
@@ -1680,7 +1511,7 @@ describe('the kind of event a result is sent under', () => {
     await user.type(screen.getByLabelText('Sati'), '1')
     await user.type(screen.getByLabelText('Minuti'), '31')
     await user.type(screen.getByLabelText('Sekunde'), '27')
-    await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/triatlon')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/triatlon')
     await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
   }
 
@@ -1762,7 +1593,7 @@ describe('the kind of event a result is sent under', () => {
       await user.type(screen.getByLabelText('Sati'), '1')
       await user.type(screen.getByLabelText('Minuti'), '0')
       await user.type(screen.getByLabelText('Sekunde'), '0')
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/plivanje')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/plivanje')
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
       await screen.findByRole('heading', { name: 'Rezultat je poslat' }, SOON)
 
@@ -1832,7 +1663,7 @@ describe('a run sent back on an event of the calendar', () => {
   async function sendItWithTheClimbLeftOut(user: ReturnType<typeof setupUser>): Promise<void> {
     renderAt(`${NEW}?ponovo=77`, 'competitor', ME, undefined, TODAY)
     await screen.findByText(/Link ne otvara rezultate/, undefined, SOON)
-    await user.type(screen.getByLabelText(/Komentar/), ' Dopuna.')
+    await user.type(await proofBox(user, 'Komentar'), ' Dopuna.')
     await user.clear(screen.getByLabelText(/Uspon/))
     await user.clear(screen.getByLabelText(/Spust/))
     await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))

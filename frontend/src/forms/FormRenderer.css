@@ -102,37 +102,6 @@
   align-items: start;
 }
 
-/* Except a row whose boxes are short enough to stand beside one another there as well (`FieldDef.together`): the length, the
-   climb and the fall (owner, 16.10.2026: „u JEDNOM redu"), and the day beside the kind of a race (the draft of 30.12.2026).
-   The name, the box and what is wrong with it are three lines the fields share, so a name that breaks moves no box. */
-.form__row--together {
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  column-gap: var(--space-8);
-}
-
-.form__row--together > .field {
-  display: grid;
-  grid-row: span 3;
-  grid-template-rows: subgrid;
-  min-inline-size: 0;
-  row-gap: var(--space-4);
-}
-
-.form__row--together > .field > .field__head {
-  align-self: end;
-}
-
-.form__row--together .field__control {
-  min-inline-size: 0;
-}
-
-@media (max-width: 34.99875em) {
-  .form__row--together .field__label {
-    font-size: 0.86rem;
-    letter-spacing: -0.01em;
-  }
-}
-
 @media (min-width: 51.25em) {
   /* A form laid out in rows is as wide as those rows need.
    *

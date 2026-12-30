@@ -202,24 +202,23 @@ describe('the measures of a result, in lines by the kind of the race the address
     expect(measured.compareDocumentPosition(timed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0)
   })
 
-  it.each(KINDS)('goes on below the lines as it did, for a %s race: the link and the comment stand on none', async (kind) => {
+  it.each(KINDS)('goes on below the lines with the proof, for a %s race, which stands on no line of measures', async (kind) => {
     renderAt(await addressOf(kind), 'competitor', ME)
 
     await screen.findByLabelText(kind === 'time' ? 'Dužina (km)' : 'Sati')
 
-    for (const stands of [/^Link ka zvaničnim/, /^Komentar/]) {
-      expect(screen.getByLabelText(stands).closest('.form__row')).toBeNull()
-    }
-
+    expect(screen.getByRole('group', { name: 'Dokaz' }).closest('.form__row')).toBeNull()
     expect(screen.getByRole('button', { name: sr.report.submit })).toBeVisible()
   })
 
-  it.each(KINDS)('says nothing between the heading and the first box of a %s race', async (kind) => {
-    /* Owner, 16.10.2026: „Ceo disclaimer sa vrha strane obriši". Asked of every paragraph that
-       stands after the heading and before the first box, and not of the one sentence that was
-       there, which a rewording would walk past. The note on the asterisk the renderer used to draw
-       there is gone from every form as well (owner, 16.10.2026: „pobriši svuda sa sajta"), so
-       nothing is left out of the count. */
+  it.each([
+    ['length', '14. 3. 2015. · 44 km'],
+    ['time', '14. 3. 2015. · 24 h'],
+    ['free', '14. 3. 2015.'],
+  ] as const)('says between the heading and the first box of a %s race which race it is, and no sentence', async (kind, when) => {
+    /* Owner, 30.12.2026, chosen between the outcomes offered: one line with the name, the day and the length of the race,
+       without a sentence. The sentence that stood there he took off on 16.10.2026: „Ceo disclaimer sa vrha strane obriši".
+       Asked of every paragraph after the heading and before the first box, so a second one is met whatever it says. */
     renderAt(await addressOf(kind), 'competitor', ME)
 
     const heading = await screen.findByRole('heading', { level: 1, name: sr.report.title })
@@ -233,10 +232,7 @@ describe('the measures of a result, in lines by the kind of the race the address
         one.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING,
     )
 
-    expect(
-      between.map((one) => one.textContent),
-      'a sentence stands between the heading and the first box',
-    ).toEqual([])
+    expect(between.map((one) => [...one.children].map((part) => part.textContent))).toEqual([['Maraton maratona', when]])
   })
 
   it('lays the form out by the race the address names and not by the first race of the event', async () => {

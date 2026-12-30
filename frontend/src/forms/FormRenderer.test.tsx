@@ -174,7 +174,7 @@ const bothWays: FormDef = {
        through a prop of their own, so both can lose it without any of the
        fields above noticing. */
     { name: 'datum', type: 'date', labelKey: 'proba.datum', required: true },
-    { name: 'mesto', type: 'place', labelKey: 'proba.mesto', required: true },
+    { name: 'mesto', type: 'place', labelKey: 'proba.mesto', required: true, together: true },
   ],
 }
 

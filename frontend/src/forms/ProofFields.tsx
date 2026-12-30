@@ -35,7 +35,7 @@ export function ProofFields({
   missingKey?: string
   /** Draws one field the way the form draws every other. */
   draw: (field: FieldDef, value: string | boolean, error: FieldError | undefined, saidBy: string | undefined) => ReactNode
-  /** The three as they are to stand from now on. What was said about them goes with it. */
+  /** What is written into the ones named, and what was said about them goes with it. */
   onWrite: (written: Record<string, string>) => void
 }) {
   const { t } = useI18n()
@@ -47,6 +47,7 @@ export function ProofFields({
   const picture = written('photo')
   const hadPicture = useRef(picture)
 
+  const missing = errors.link?.key === REQUIRED_KEY
   const isOpen = (name: Proof): boolean =>
     pressed.includes(name) || written(name) !== '' || (name === 'comment' && isOpen('photo'))
   const goTo = (name: Proof) => document.getElementById(`field-${name}`)?.focus()
@@ -70,11 +71,6 @@ export function ProofFields({
     hadPicture.current = picture
   })
 
-  /** The three written again as they stand, one of them emptied where it is named. */
-  function write(emptied?: Proof) {
-    onWrite(Object.fromEntries(fields.map(({ field, value }) => [field.name, field.name === emptied ? '' : String(value)])))
-  }
-
   /** The comment is owed for as long as a picture is open, so it closes with the picture and not before it. */
   const staysOpen = (name: Proof) => name === 'comment' && isOpen('photo')
 
@@ -82,17 +78,22 @@ export function ProofFields({
     if (!isOpen(name)) {
       owed.current = name
       setPressed([...pressed, name])
-      write()
+
+      /* That nothing was given is answered by opening one of them. What is wrong with a link stays said until it is put
+         right: a picture beside it does not put it right. */
+      if (missing) {
+        onWrite({ link: written('link') })
+      }
     } else if (written(name) !== '' || staysOpen(name)) {
       goTo(name)
     } else {
       setPressed(pressed.filter((one) => one !== name))
-      write()
     }
   }
 
   function drop(name: Proof) {
-    write(name)
+    /* A picture takes with it what was said about the comment, which only the picture asked for. */
+    onWrite(name === 'photo' ? { photo: '', comment: written('comment') } : { [name]: '' })
 
     if (staysOpen(name)) {
       goTo(name)
@@ -108,7 +109,6 @@ export function ProofFields({
     { name: 'comment', word: t('form.proof.comment'), drop: t('form.proof.dropComment'), Icon: CommentIcon },
   ] as const
   const given = fields.some((one) => String(one.value).trim() !== '')
-  const missing = errors.link?.key === REQUIRED_KEY
   const open = KINDS.filter((one) => isOpen(one.name))
   const underTheButtons = missing && open.length === 0
 
@@ -121,7 +121,7 @@ export function ProofFields({
         <RequiredMark />
       </span>
       <p className="proof__rule" id="proof-rule">
-        {t('form.proof.rule')}
+        {t('form.proof.oneIsEnough')}
       </p>
 
       <div className="proof__choices">

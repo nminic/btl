@@ -21,7 +21,7 @@ const twoBoxes: FormDef = {
   submitKey: 'form.submit',
   fields: [
     { name: 'rec', type: 'text', labelKey: 'proba.rec' },
-    { name: 'slika', type: 'photo', labelKey: 'proba.slika' },
+    { name: 'photo', type: 'photo', labelKey: 'proba.slika', proof: true, row: 1 },
   ],
 }
 
@@ -36,10 +36,11 @@ describe('a picture field', () => {
     await user.type(screen.getByLabelText(/proba.rec/), 'reci')
     expect(handed).not.toHaveBeenCalled()
 
+    await user.click(screen.getByRole('button', { name: sr.form.proof.photo }))
     await user.upload(screen.getByLabelText(/proba.slika/), file)
     expect(handed).toHaveBeenLastCalledWith(file)
 
-    await user.click(screen.getByRole('button', { name: sr.form.clearPhoto }))
+    await user.click(screen.getByRole('button', { name: sr.form.proof.dropPhoto }))
     expect(handed).toHaveBeenLastCalledWith(null)
     expect(handed).toHaveBeenCalledTimes(2)
   })

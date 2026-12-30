@@ -7,7 +7,7 @@ import { FormRenderer } from '../../forms/FormRenderer'
 import { unosRezultata } from '../../forms/definitions'
 
 import type { FieldError, FormValues } from '../../forms/types'
-import { fieldDate, storedDate } from '../../forms/dateField'
+import { fieldDate } from '../../forms/dateField'
 import { raceKind } from '../../data/raceKind'
 import type { Race, RaceKind, Result, SentRun } from '../../data/types'
 import { useUnscoredResults } from '../../data/unscoredResults'
@@ -641,7 +641,7 @@ function TheForm({ me }: { me: string }) {
       ...whatIsSent(
         {
           name: String(values.raceName),
-          date: storedDate(String(values.date)),
+          date: String(values.date),
           kind: raceKind(String(values.raceKind ?? raceOf(values)?.kind)),
           distanceKm: Number(values.distanceKm),
         },

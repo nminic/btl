@@ -9,6 +9,7 @@ import { must } from '../../test/at'
 import { SLOW } from '../../test/slow'
 import { did, refused, serverThat, type Asked } from '../../test/serverAnswers'
 import { thePictureTheFormHolds, withItsPicture } from './resultWrites'
+import { proofBox } from '../../test/proof'
 
 /**
  * THE PICTURE SENT AS PROOF LEAVES THE BROWSER, ON EVERY ROAD A RUN IS SENT BY.
@@ -108,8 +109,8 @@ describe('the picture sent as proof', () => {
       listening()
       renderAt(`/sr/kalendar/${event.slug}/prijava?trka=${String(race.id)}`, 'competitor', ME, undefined, '2026-08-23')
 
-      await user.upload(await screen.findByLabelText(/^Slika kao dokaz/), picture)
-      await user.type(screen.getByLabelText(/^Komentar/), 'Sat pokazuje 0:44:02')
+      await user.upload(await proofBox(user, 'Slika'), picture)
+      await user.type(await proofBox(user, 'Komentar'), 'Sat pokazuje 0:44:02')
       await user.type(screen.getByLabelText('Sati'), '0')
       await user.type(screen.getByLabelText('Minuti'), '44')
       await user.type(screen.getByLabelText('Sekunde'), '2')
@@ -152,8 +153,8 @@ describe('the picture sent as proof', () => {
       await user.type(screen.getByLabelText('Sati'), '1')
       await user.type(screen.getByLabelText('Minuti'), '52')
       await user.type(screen.getByLabelText('Sekunde'), '10')
-      await user.upload(screen.getByLabelText(/^Slika kao dokaz/), aPictureOfTheWatch())
-      await user.type(screen.getByLabelText(/^Komentar/), 'Diploma sa trke')
+      await user.upload(await proofBox(user, 'Slika'), aPictureOfTheWatch())
+      await user.type(await proofBox(user, 'Komentar'), 'Diploma sa trke')
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
       await waitFor(() => {
@@ -185,8 +186,8 @@ describe('the picture sent as proof', () => {
 
       const corrected = must(/^\?ispravka=(\d+)$/.exec(router.state.location.search)?.[1], 'the address names a result')
 
-      await user.upload(screen.getByLabelText(/^Slika kao dokaz/), aPictureOfTheWatch())
-      await user.type(screen.getByLabelText(/^Komentar/), 'Sat je stao')
+      await user.upload(await proofBox(user, 'Slika'), aPictureOfTheWatch())
+      await user.type(await proofBox(user, 'Komentar'), 'Sat je stao')
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
       await waitFor(() => {
@@ -212,9 +213,9 @@ describe('the picture sent as proof', () => {
       listening()
       renderAt(`/sr/kalendar/${event.slug}/prijava?trka=${String(race.id)}`, 'competitor', ME, undefined, '2026-08-23')
 
-      await user.upload(await screen.findByLabelText(/^Slika kao dokaz/), aPictureOfTheWatch())
+      await user.upload(await proofBox(user, 'Slika'), aPictureOfTheWatch())
       await user.click(screen.getByRole('button', { name: /Obriši/ }))
-      await user.type(screen.getByLabelText(/^Link/), 'https://primer.rs/rezultati')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
       await user.type(screen.getByLabelText('Sati'), '0')
       await user.type(screen.getByLabelText('Minuti'), '44')
       await user.type(screen.getByLabelText('Sekunde'), '2')
@@ -241,8 +242,8 @@ describe('the picture sent as proof', () => {
       listening(() => refused('threePicturesWait'))
       renderAt(`/sr/kalendar/${event.slug}/prijava?trka=${String(race.id)}`, 'competitor', ME, undefined, '2026-08-23')
 
-      await user.upload(await screen.findByLabelText(/^Slika kao dokaz/), aPictureOfTheWatch())
-      await user.type(screen.getByLabelText(/^Komentar/), 'Sat')
+      await user.upload(await proofBox(user, 'Slika'), aPictureOfTheWatch())
+      await user.type(await proofBox(user, 'Komentar'), 'Sat')
       await user.type(screen.getByLabelText('Sati'), '0')
       await user.type(screen.getByLabelText('Minuti'), '44')
       await user.type(screen.getByLabelText('Sekunde'), '2')
@@ -268,8 +269,8 @@ describe('the picture sent as proof', () => {
       listening(() => refused('thisIsNotAPicture'))
       renderAt(`/sr/kalendar/${event.slug}/prijava?trka=${String(race.id)}`, 'competitor', ME, undefined, '2026-08-23')
 
-      await user.upload(await screen.findByLabelText(/^Slika kao dokaz/), aPictureOfTheWatch())
-      await user.type(screen.getByLabelText(/^Komentar/), 'Sat')
+      await user.upload(await proofBox(user, 'Slika'), aPictureOfTheWatch())
+      await user.type(await proofBox(user, 'Komentar'), 'Sat')
       await user.type(screen.getByLabelText('Sati'), '0')
       await user.type(screen.getByLabelText('Minuti'), '44')
       await user.type(screen.getByLabelText('Sekunde'), '2')

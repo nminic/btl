@@ -118,7 +118,6 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
   ['leagueResults.remove', { symbol: SYMBOL.cross, word: 'Ukloni' }],
   /* Beside a member's own rating on the page of its event (owner, 20.10.2026). */
   ['event.editOwnRating', { symbol: SYMBOL.pencil, word: 'Izmeni svoju ocenu' }],
-  ['form.clearPhoto', { symbol: SYMBOL.cross, word: 'Obriši' }],
   ['myResults.change', { symbol: SYMBOL.pencil, word: 'Izmeni' }],
   ['myResults.sendAgain', { symbol: SYMBOL.again, word: 'Ispravi i pošalji ponovo' }],
   /* An invitation into a racing pair, as one into a team (PDL 20.10.2026, derived). */
@@ -229,6 +228,10 @@ const STAYS_A_WORD = new Map([
   ['membership.leaveTeamKeep', ANSWER],
   ['membership.leaveTeamSure', ANSWER],
   /* The one click that lets a member in on his balance, and the button is NAMED in the decision, so the word is the owner's. */
+  /* The race chosen for a result is let go of, and what was just sent is opened again (owner, 30.12.2026: „dugme Promeni" is
+     named in the decision, and the draft he approved draws both as words). */
+  ['newResult.changeTheRace', 'the button the owner’s decision names „Promeni” (PDL 30.12.2026)'],
+  ['newResult.changeTheSent', 'a way to the form of what was sent, a word in the draft the owner approved (PDL 30.12.2026)'],
   [
     'membership.letMeIn',
     'the button of a member whose balance covers the fee, which the owner named „Aktiviraj članstvo" (PDL 25.10.2026, the same word as in message G): a word and not a symbol',
@@ -452,6 +455,9 @@ const HANDED_DOWN = new Map([
   ['pages/admin/DeleteSheet.tsx', SYMBOL.cross],
   ['components/CopyField.tsx', SYMBOL.copy],
   ['components/Prompt.tsx', SYMBOL.cross],
+  /* The cross that closes one kind of proof and empties it, named by which of the three it is (`form.proof.drop…`, the draft
+     of 30.12.2026). The one beside a picture was „Obriši” from 23.08.2026 (owner: „dugme Obriši na kraju reda”). */
+  ['forms/ProofFields.tsx', SYMBOL.cross],
 ])
 
 /** Where something was found, as a person reading the failure would look for it. */

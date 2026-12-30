@@ -377,7 +377,7 @@
     },
     "proof": {
       "name": "Dokaz",
-      "rule": "Dovoljan je jedan. Uz sliku ide i kratak komentar.",
+      "oneIsEnough": "Dovoljan je jedan. Uz sliku ide i kratak komentar.",
       "link": "Link",
       "photo": "Slika",
       "comment": "Komentar",
@@ -449,7 +449,6 @@
     "explain": "Objašnjenje",
     "country": "Država",
     "explainMark": "i",
-    "clearPhoto": "Obriši",
     "suggested": {
       "one": "{count} trka iz kalendara odgovara",
       "few": "{count} trke iz kalendara odgovaraju",

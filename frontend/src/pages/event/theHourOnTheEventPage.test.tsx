@@ -140,7 +140,8 @@ describe('the hour of a training and of a gathering', () => {
 /* „Samo na strani događaja" (owner, 26.12.2026), and the month of the calendar since the next day, by his own order for it
    („Kreni sa izradom sređene mreže, sa satom i mestom", 27.12.2026): the hour on a tile (`data/startClock.ts`) and the
    timetable that opens beside it. The page of one day, the home page and every other list of races ahead still do not show
-   the start. Read off the sources, so a screen that begins to is met here. */
+   the start. Read off the sources, so a screen that begins to is met here.
+   The two forms of a result read the limit alone and since 30.12.2026, to say that a time is past it; neither shows an hour. */
 it('is read by the page of the event, by the month of the calendar, by the form of the administration and by no other screen', () => {
   const readers = globSync('src/**/*.{ts,tsx}')
     .map((file) => file.replaceAll('\\', '/'))
@@ -155,9 +156,11 @@ it('is read by the page of the event, by the month of the calendar, by the form 
     'src/pages/admin/raceRows.ts',
     'src/pages/calendar/Timetable.tsx',
     'src/pages/event/EventHead.tsx',
+    'src/pages/event/ReportResult.tsx',
     'src/pages/event/StartLanes.tsx',
     'src/pages/event/copiedRace.ts',
     'src/pages/event/copyOf.ts',
+    'src/pages/member/NewResult.tsx',
   ])
 })
 

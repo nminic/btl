@@ -369,6 +369,26 @@
     "empty": "There is nothing here yet."
   },
   "form": {
+    "runTime": {
+      "name": "Time",
+      "missing": "Enter the time. If the race took less than an hour, skip the hours.",
+      "minutesPast": "Minutes and seconds go up to {max}.",
+      "hoursPast": "Hours go up to {max}."
+    },
+    "proof": {
+      "name": "Proof",
+      "oneIsEnough": "One is enough. A picture also needs a short comment.",
+      "link": "Link",
+      "photo": "Picture",
+      "comment": "Comment",
+      "dropLink": "Remove the link",
+      "dropPhoto": "Remove the picture",
+      "dropComment": "Remove the comment",
+      "commentNote": "Write where the result comes from, for example from a watch or from the organiser's board.",
+      "missing": "Proof is missing. Add a link, a picture or a comment.",
+      "photoAlone": "Write next to the picture where the result comes from.",
+      "linkShape": "The link must begin with http:// or https://."
+    },
     "required": "Required field",
     "optional": "optional",
     "dateShape": "dd/mm/yyyy",
@@ -429,7 +449,6 @@
     "explain": "Explanation",
     "country": "Country",
     "explainMark": "i",
-    "clearPhoto": "Remove",
     "suggested": {
       "one": "{count} race from the calendar matches",
       "few": "{count} races from the calendar match",
@@ -1537,6 +1556,17 @@
     "unscored": "Unscored races"
   },
   "newResult": {
+    "timeAndPace": "{time}, a pace of {pace} per kilometre",
+    "tooFast": "{time} is faster than the world's best over this length. Check that the hours are entered.",
+    "tooLong": "{time} is longer than the time limit of the race, which is {limit}. Check the time.",
+    "changeTheRace": "Change",
+    "changeTheSent": "Edit",
+    "proofGiven": "Proof: {proof}",
+    "proofOf": {
+      "link": "a link",
+      "photo": "a picture",
+      "comment": "a comment"
+    },
     "title": "Entering a result",
     "notOpen": "Reporting results is not open yet",
     "notOpenWhy": "Reporting results opens with the league's first season.",

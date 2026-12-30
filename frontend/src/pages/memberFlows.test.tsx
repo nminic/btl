@@ -45,6 +45,7 @@ import { withClipboard } from '../test/clipboard'
 import { expectSeen } from '../test/visibility'
 import { Membership } from './member/Membership'
 import { Messages } from './member/Messages'
+import { proofBox } from '../test/proof'
 
 /* The flows a member walks. The one that matters most is the last: a result
  * goes in, the moderator finds it, decides, and the member sees the decision.
@@ -2179,16 +2180,16 @@ describe('a result from entry to decision', () => {
     await user.type(screen.getByLabelText('Sati'), '1')
     await user.type(screen.getByLabelText('Minuti'), '52')
     await user.type(screen.getByLabelText('Sekunde'), '10')
-    await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/rezultati')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
     /* Something said about the race, because it is one of the two optional fields
        the two doors of reporting share (PDL P9) and it has to survive the whole
        walk: to the moderator, and back into the form when a result is corrected. */
-    await user.type(screen.getByLabelText(/Komentar/), 'Sat mi je stao.')
+    await user.type(await proofBox(user, 'Komentar'), 'Sat mi je stao.')
     /* And the other of the two, which nothing on the portal attached until now.
        That is why `photo: ''` could be put into the correction and the whole suite
        stayed green: the field went in on both entry paths, sat on the record, and
        was read by nobody at all. */
-    await user.upload(screen.getByLabelText(/Slika kao dokaz/), new File(['sat'], 'sat.jpg', { type: 'image/jpeg' }))
+    await user.upload(await proofBox(user, 'Slika'), new File(['sat'], 'sat.jpg', { type: 'image/jpeg' }))
     await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
   }
 
@@ -2271,8 +2272,8 @@ describe('a result from entry to decision', () => {
     await user.type(screen.getByLabelText('Sati'), '0')
     await user.type(screen.getByLabelText('Minuti'), '44')
     await user.type(screen.getByLabelText('Sekunde'), '2')
-    await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/r')
-    await user.type(screen.getByLabelText(/Komentar/), 'Sat mi je stao na petom kilometru.')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/r')
+    await user.type(await proofBox(user, 'Komentar'), 'Sat mi je stao na petom kilometru.')
     await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
     try {
@@ -2310,7 +2311,7 @@ describe('a result from entry to decision', () => {
     await user.type(screen.getByLabelText('Sati'), '1')
     await user.type(screen.getByLabelText('Minuti'), '52')
     await user.type(screen.getByLabelText('Sekunde'), '10')
-    await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/r')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/r')
     await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
     /* The confirmation really is on screen, so the two refusals below are asked of a
@@ -2335,7 +2336,7 @@ describe('a result from entry to decision', () => {
     await user.type(screen.getByLabelText('Sati'), '0')
     await user.type(screen.getByLabelText('Minuti'), '0')
     await user.type(screen.getByLabelText('Sekunde'), '0')
-    await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/r')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/r')
     await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
     /* **Refused since 31.08.2026** (owner: „Ne sme da se popuni 0:0:0!"). It used
@@ -2415,7 +2416,7 @@ describe('a result from entry to decision', () => {
       await user.type(screen.getByLabelText('Sati'), '0')
       await user.type(screen.getByLabelText('Minuti'), '44')
       await user.type(screen.getByLabelText('Sekunde'), '2')
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/druga')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/druga')
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
       await screen.findByRole('heading', { name: 'Rezultat je poslat' })
 

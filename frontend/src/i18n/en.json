@@ -377,7 +377,7 @@
     },
     "proof": {
       "name": "Proof",
-      "rule": "One is enough. A picture also needs a short comment.",
+      "oneIsEnough": "One is enough. A picture also needs a short comment.",
       "link": "Link",
       "photo": "Picture",
       "comment": "Comment",
@@ -449,7 +449,6 @@
     "explain": "Explanation",
     "country": "Country",
     "explainMark": "i",
-    "clearPhoto": "Remove",
     "suggested": {
       "one": "{count} race from the calendar matches",
       "few": "{count} races from the calendar match",
