@@ -43,6 +43,10 @@ function paceOf(km: number | null): Pace {
  * <p>How digits become boxes is `timeRun.ts`; here is only which keys and which boxes. A run is what was typed since the
  * three were empty with nothing else in between; Tab, a click (in the box the cursor is in as well) or a changed digit in the
  * middle ends it, and from there each box is its own.
+ *
+ * <p><b>The hours hold three digits, so a fourth one typed after them, or a colon, says that a whole time is being typed over
+ * what stood here,</b> and it is read as in an empty row; up to three digits change the hours and nothing else, and the cursor
+ * waits there. The minutes and the seconds are always their own box: what is typed in them is never a whole time.
  */
 export function TimeRow({
   fields,
@@ -129,7 +133,7 @@ export function TimeRow({
   function typed(box: Box, text: string) {
     const was = boxes[box]
     const added = text.startsWith(was) && text.length === was.length + 1 ? text.slice(-1) : ''
-    const alone = BOXES.every((one) => one === box || boxes[one] === '')
+    const nothing = BOXES.every((one) => boxes[one] === '')
     const whole = added === '' ? readWhole(text) : null
 
     if (whole !== null) {
@@ -138,7 +142,7 @@ export function TimeRow({
       onChange(whole)
     } else if (CLOSES_A_BOX.test(added)) {
       parted(box)
-    } else if (box === 'hours' && alone && /^\d$/.test(text)) {
+    } else if (box === 'hours' && run.current === null && (nothing ? /^\d$/ : /^\d{4}$/).test(text)) {
       readTheRun(box, text)
     } else if (run.current !== null && added !== '') {
       readTheRun(box, `${run.current}${added}`)
@@ -150,8 +154,9 @@ export function TimeRow({
       run.current = null
       arrived.current = false
 
-      /* Only a digit that went in moves the cursor: past a full box the next one would be written over the box after it. */
-      if (/\d/.test(added) && digits !== was && digits.length === ROOM[box]) {
+      /* Only a digit that went in moves the cursor: past a full box the next one would be written over the box after it. The
+         hours keep it, because a fourth digit there is the rest of a whole time. */
+      if (box !== 'hours' && /\d/.test(added) && digits !== was && digits.length === ROOM[box]) {
         goPast(box)
       }
 
@@ -164,6 +169,11 @@ export function TimeRow({
    * when 45:30 is pasted, and not 45 hours; a second colon („10:05:") says it was hours after all.
    */
   function parted(box: Box) {
+    if (box === 'hours' && run.current === null) {
+      run.current = boxes.hours
+      onChange({ hours: boxes.hours, minutes: '', seconds: '' })
+    }
+
     if (box === 'seconds' && headless.current && boxes.seconds !== '') {
       headless.current = false
       onChange({ hours: boxes.minutes, minutes: boxes.seconds, seconds: '' })
@@ -180,11 +190,15 @@ export function TimeRow({
   /** The reader says this box is done, with Enter or Tab, or with a colon that parts nothing. */
   function closed(box: Box) {
     const digits = run.current
-    const hours = digits === null ? null : closedAsHours(digits, boxes)
+    const hours = digits === null ? null : closedAsHours(digits, readRun(digits, pace))
 
     run.current = null
 
     if (hours !== null) {
+      if (box === 'hours') {
+        goTo('minutes')
+      }
+
       arrived.current = false
       onChange(hours)
     } else if (justArrivedIn(box)) {
@@ -224,7 +238,7 @@ export function TimeRow({
   }
 
   function closesAsHours(): boolean {
-    return run.current !== null && closedAsHours(run.current, boxes) !== null
+    return run.current !== null && closedAsHours(run.current, readRun(run.current, pace)) !== null
   }
 
   /** The reader has chosen a box, and what is typed from here is that box's own. */

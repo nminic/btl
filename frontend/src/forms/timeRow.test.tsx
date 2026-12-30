@@ -322,6 +322,107 @@ describe('a box clicked after the time was typed', () => {
   })
 })
 
+/* THE HOURS CHOSEN AGAIN: a whole time typed from there is what it is in an empty row, whatever stands in the three, and up to
+   three digits are the hours and nothing else. What is expected is written here from the time itself, and nothing of the
+   reading is asked for it. */
+describe('a time typed again from the hours', () => {
+  const written = (seconds: number) => {
+    const [hours, minutes, left] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    const two = (figure: number) => String(figure).padStart(2, '0')
+
+    return {
+      digits: `${hours === 0 ? '' : String(hours)}${two(minutes)}${two(left)}`,
+      colons: `${hours === 0 ? '' : `${String(hours)}:`}${two(minutes)}:${two(left)}`,
+      stands: `${hours === 0 ? '' : String(hours)}|${two(minutes)}|${two(left)}`,
+    }
+  }
+  /** The length, and the times that are run on it: a little over the best there is, up to a slow walk. */
+  const RACES: [number | null, number, number][] = [
+    [5, 780, 7199],
+    [10, 1620, 10799],
+    [21.1, 3480, 17999],
+    [42.2, 7320, 43199],
+    [50, 10020, 53999],
+    [100, 22020, 172799],
+    [null, 300, 359999],
+  ]
+  const STANDING: FormValues[] = [
+    {},
+    { hours: '1' },
+    { hours: '10' },
+    { hours: '150' },
+    { hours: '1', minutes: '45', seconds: '30' },
+    { hours: '10', minutes: '45', seconds: '30' },
+    { hours: '150', minutes: '10', seconds: '30' },
+    { minutes: '48', seconds: '10' },
+    { hours: '1', minutes: '45' },
+    { hours: '4', seconds: '30' },
+  ]
+  const stood = (start: FormValues) => `${String(start.hours ?? '')}|${String(start.minutes ?? '')}|${String(start.seconds ?? '')}`
+  /** Steps of the golden section, so the times are spread over the whole and are none of them round. */
+  const timesOf = (from: number, to: number, count: number) =>
+    Array.from({ length: count }, (_, at) => Math.round(from + (to - from) * ((at * 0.618034) % 1)))
+
+  it.each(RACES.flatMap(([km, from, to]) => STANDING.map((start) => [km, stood(start), start, from, to] as const)))(
+    'is the same as in an empty row, on %s km over „%s"',
+    async (km, _, start, from, to) => {
+      const user = inTheRow({ km, start })
+
+      for (const [at, one] of [from, to, ...timesOf(from, to, 4)].entries()) {
+        const { digits, colons, stands: whole } = written(one)
+
+        /* Each time over the one before it as well, and by each of the ways the hours are chosen. */
+        await user.click(box('Sati'))
+        await user.keyboard(`${at % 3 === 1 ? '{Backspace}' : ''}${at % 2 === 0 ? digits : colons}`)
+        expect([one, stands(), cursor()]).toEqual([one, whole, 'Sekunde'])
+      }
+    },
+    20_000,
+  )
+
+  it.each([21.1, 100, null].flatMap((km) => STANDING.slice(1).map((start) => [km, stood(start), start] as const)))(
+    'changes the hours alone with up to three digits, on %s km over „%s"',
+    async (km, _, start) => {
+      const user = inTheRow({ km, start })
+
+      for (const hours of ['0', '1', '10', '46', '100', '145', '200']) {
+        await user.click(box('Sati'))
+        await user.keyboard(hours)
+        expect([stands(), cursor()]).toEqual([stood({ ...start, hours }), 'Sati'])
+      }
+    },
+  )
+
+  it.each([
+    ['a hundred and twenty hours', 330, '120:05:09', '120|05|09'],
+    ['the same where nobody knows the length', null, '120:05:09', '120|05|09'],
+    ['the same with no break', null, '1200509', '120|05|09'],
+    ['ten hours on a race of an hour of one digit', 21.1, '10:05:09', '10|05|09'],
+    ['more minutes than an hour has', 21.1, '72:', '72||'],
+    ['the hours alone, and the rest to be typed', 100, '12:', '12||'],
+  ])('takes %s over a time that stands', async (_, km, keys, whole) => {
+    const user = inTheRow({ km, start: { hours: '1', minutes: '45', seconds: '30' } })
+
+    await user.click(box('Sati'))
+    await user.keyboard(keys)
+
+    expect(stands()).toBe(whole)
+    expect(cursor()).toBe(keys.endsWith(':') ? 'Minuti' : 'Sekunde')
+  })
+
+  it('walks from the new hours with Tab and with Enter to the minutes that stand', async () => {
+    const user = inTheRow({ start: { hours: '1', minutes: '45', seconds: '30' } })
+
+    await user.click(box('Sati'))
+    await user.keyboard('120{Enter}')
+    expect([stands(), cursor()]).toEqual(['120|45|30', 'Minuti'])
+    await user.click(box('Sati'))
+    await user.keyboard('2{Tab}5{Tab}')
+
+    expect([stands(), cursor()]).toEqual(['2|5|30', 'Sekunde'])
+  })
+})
+
 describe('a time walked with Tab', () => {
   it('is typed box by box, as before, with a press that finds the cursor already moved', async () => {
     const user = inTheRow()
