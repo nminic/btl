@@ -194,6 +194,7 @@
     grid-template-areas:
       'townName countryName'
       'town     country';
+    container-type: inline-size;
   }
 
   .field--together .place__country-pick > .asked {
@@ -207,6 +208,39 @@
 
   .field--together .place__list {
     inline-size: calc(200% + var(--space-8));
+  }
+
+  /* One under the other again where the letters are enlarged and half of the row holds no name of a country: the room of
+     two boxes in `togetherRow.css`, asked of this field and not of the screen. */
+  @container (width < 16.5rem) {
+    .field--together > .field__head,
+    .field--together .place__town,
+    .field--together .place__country-pick > .asked,
+    .field--together .place__country-pick > select,
+    .field--together > .field__error {
+      grid-column: 1 / -1;
+    }
+
+    .field--together > .field__head {
+      grid-row: 1;
+    }
+
+    .field--together .place__town {
+      grid-row: 2;
+    }
+
+    .field--together .place__country-pick > .asked {
+      grid-row: 3;
+      margin-block-start: var(--space-8);
+    }
+
+    .field--together .place__country-pick > select {
+      grid-row: 4;
+    }
+
+    .field--together .place__list {
+      inline-size: 100%;
+    }
   }
 }
 

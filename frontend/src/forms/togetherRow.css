@@ -24,6 +24,13 @@
 }
 
 @media (max-width: 34.99875em) {
+  /* In one row as long as each box has room for what is written in it, which is so from 320px up; with the letters enlarged
+     they go one under another, because there the row was wider than the screen (measured at 200 %, 360px). The room is
+     asked in letters and shared by the number of boxes, so no width of a screen is named for it. */
+  .form__row--together {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(16.5rem / var(--columns))), 1fr));
+  }
+
   .form__row--together .field__label {
     font-size: 0.86rem;
     letter-spacing: -0.01em;
