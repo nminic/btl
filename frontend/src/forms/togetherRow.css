@@ -5,6 +5,9 @@
 .form__row--together {
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   column-gap: var(--space-8);
+  /* As wide as a field that stands on no row of the same form (`.form > .field`, FormRenderer.css), so all of them end at one
+     edge: the form itself is wider, for rows of four. */
+  max-inline-size: 34rem;
 }
 
 .form__row--together > .field {
@@ -31,9 +34,11 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(16.5rem / var(--columns))), 1fr));
   }
 
-  .form__row--together .field__label {
-    font-size: 0.86rem;
-    letter-spacing: -0.01em;
+  /* Three names in a third of a telephone each: „Dužina (km)" with its star and „Descent (m)" break at 360px in the size of
+     the other names and stand in one line in this one (measured, both languages). A pair keeps the size of the rest. */
+  .form__row--together > .field:first-child:nth-last-child(3) .field__label,
+  .form__row--together > .field:first-child:nth-last-child(3) ~ .field .field__label {
+    font-size: 0.95rem;
   }
 
   /* The day is a box and a button, and in half a row of a telephone the box gives way and not the row: „dd/mm/gggg" is

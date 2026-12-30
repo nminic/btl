@@ -293,3 +293,50 @@ for (const { language } of LANGUAGES) {
     })
   }
 }
+
+/* EVERY ROW OF THE FORM OF A RESULT ENDS WHERE THE EVENT ENDS (30.12.2026), the time apart, which is as wide as its figures;
+   and the names of a pair stand on one line, in the size of the rest. Three names in a third of a telephone may be smaller. */
+for (const { language } of LANGUAGES) {
+  for (const at of SCREENS) {
+    test(`the rows of the form of a result end at one edge, ${language}, ${label(at)}`, async ({ open }) => {
+      const { page } = await open(at, `/${language}/rezultat/novi`, '.timeparts input', A_MEMBER)
+      const seen = await page.locator('form.form').evaluate((form) => {
+        const boxes = [...form.querySelectorAll('.field__control, .datepicker')].filter((box) => box.closest('.timeparts') === null)
+        const rows = new Map<number, number>()
+
+        for (const box of boxes) {
+          const { top, right, width } = box.getBoundingClientRect()
+
+          if (width > 1) {
+            rows.set(Math.round(top), Math.max(rows.get(Math.round(top)) ?? 0, right))
+          }
+        }
+
+        return {
+          ends: [...rows.values()],
+          pairs: [...form.querySelectorAll('.form__row--together, .field--place')]
+            .filter((row) => row.querySelectorAll('.field__label').length === 2)
+            .map((row) => [...row.querySelectorAll('.field__label')].map((name) => {
+              const { left, top } = name.getBoundingClientRect()
+
+              return { left, top, size: getComputedStyle(name).fontSize }
+            })),
+          size: getComputedStyle(form.querySelector('.field__label') ?? form).fontSize,
+        }
+      })
+
+      if (seen.ends.length < 5 || seen.pairs.length !== 2) {
+        throw notMeasured(`the form has ${String(seen.ends.length)} rows and ${String(seen.pairs.length)} pairs`)
+      }
+
+      expect(Math.max(...seen.ends) - Math.min(...seen.ends), 'a row ends elsewhere').toBeLessThanOrEqual(0.5)
+      expect(seen.pairs.flat().map((name) => name.size)).toEqual([seen.size, seen.size, seen.size, seen.size])
+
+      /* With the text at 200 % on a telephone the two stand one under the other. */
+      if (at.text === 100) {
+        expect(seen.pairs.map(([one, other]) => Math.round((one?.top ?? 0) - (other?.top ?? 0))), 'the names of a pair stand apart').toEqual([0, 0])
+        expect(Math.abs((seen.pairs[0]?.[1]?.left ?? 0) - (seen.pairs[1]?.[1]?.left ?? 1)), 'the two pairs part at two places').toBeLessThanOrEqual(0.5)
+      }
+    })
+  }
+}
