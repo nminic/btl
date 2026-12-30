@@ -251,11 +251,15 @@ type Router = Awaited<ReturnType<typeof onTheForm>>['router']
 
 const whereItIs = (router: Router) => `${router.state.location.pathname}${router.state.location.search}`
 
+/* A step through the history that does not get where it should fails on its own assertion and not
+   on the clock of the case, which would say nothing about where it got to. */
+const ARRIVED = { timeout: 3000 }
+
 async function press(router: Router, by: number, to: string): Promise<void> {
   await act(() => router.navigate(by))
   await waitFor(() => {
     expect(whereItIs(router)).toBe(to)
-  })
+  }, ARRIVED)
 }
 
 /* **And one press further, which is where the replacing shows.** Without it the form is not gone
@@ -267,7 +271,7 @@ async function backTwice(router: Router, level: string): Promise<void> {
   await act(() => router.navigate(-1))
   await waitFor(() => {
     expect(router.state.location.pathname).toBe(level)
-  })
+  }, ARRIVED)
   await press(router, -1, '/sr')
 }
 

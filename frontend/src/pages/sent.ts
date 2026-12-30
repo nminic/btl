@@ -89,8 +89,10 @@ export function useSend(): (level: string, sent: unknown) => void {
       void Promise.resolve(navigate(level, { replace: true, state: underneath })).then(() => {
         /* Only where that step is where the reader now stands. Somebody who pressed back or a
            link while the level was on its way called it off, and is left where he went. A level
-           whose piece failed to load is still arrived at, and the confirmation goes on top. */
-        if (data?.router.state.location.state === underneath) {
+           whose piece failed to load is still arrived at, and the confirmation goes on top.
+           A router with no data router (some cases draw a screen in one) loads nothing, so
+           there is nothing that could have called the step off. */
+        if (data === null || data.router.state.location.state === underneath) {
           void navigate(here, { state: { sent } })
         }
       })
