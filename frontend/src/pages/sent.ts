@@ -55,14 +55,17 @@ export function useSent(): unknown {
 const UNDERNEATH = 'underneathASending'
 
 /**
- * Whether a navigation is the one that writes the level under a confirmation, read off its state.
+ * The address of the confirmation, where a navigation is the one that writes the level under it,
+ * and nothing for any other; read off the state of the navigation.
  *
  * Asked by the reload after a deploy (`app/staleChunks.ts`): the reader is not on his way to that
- * level, he is standing on the confirmation, so a piece found missing there reads the page again
- * where it stands.
+ * level, he is standing on the confirmation, so a piece found missing there writes the two entries
+ * and reads the page again on the confirmation.
  */
-export function isUnderneathASending(state: unknown): boolean {
-  return Reflect.get(Object(state), UNDERNEATH) === true
+export function confirmationOver(state: unknown): string | undefined {
+  const over: unknown = Reflect.get(Object(state), UNDERNEATH)
+
+  return typeof over === 'string' ? over : undefined
 }
 
 /**
@@ -83,7 +86,7 @@ export function useSend(): (level: string, sent: unknown) => void {
     (level: string, sent: unknown) => {
       const here = `${pathname}${search}`
       /* A new object for every sending, so that arriving is told apart by identity. */
-      const underneath = { [UNDERNEATH]: true }
+      const underneath = { [UNDERNEATH]: here }
 
       void navigate(here, { replace: true, state: { sent } })
       void Promise.resolve(navigate(level, { replace: true, state: underneath })).then(() => {

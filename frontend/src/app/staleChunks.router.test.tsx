@@ -211,8 +211,9 @@ describe('a second link pressed before the reload lands', () => {
 })
 
 /* THE LEVEL UNDER A CONFIRMATION (`pages/sent.ts`), its piece gone: the reader is not on his way
-   there. Read where it stands, the page is the confirmation again, since its entry carries what was
-   sent; written as his destination it would be the level, and he would not be told it went. */
+   there. The page is read again on the confirmation, whose entry carries what was sent, with the level
+   written one step under it; written as his destination alone it would be the level, and he would not
+   be told it went. A second piece of the same level found missing writes nothing more. */
 describe('a piece of the level under a confirmation is gone', () => {
   function Sends() {
     const confirm = useSend()
@@ -227,7 +228,7 @@ describe('a piece of the level under a confirmation is gone', () => {
     )
   }
 
-  it('reads the page again on the confirmation, with nothing written under it', async () => {
+  it('reads the page again on the confirmation, with the level written under it once', async () => {
     const vite = new EventTarget()
 
     window.history.replaceState({ usr: null, key: 'standing', idx: 3 }, '', '/sr')
@@ -262,7 +263,23 @@ describe('a piece of the level under a confirmation is gone', () => {
       expect(read, 'the page was not read again').toHaveLength(1)
     })
 
-    expect(read[0]).toMatchObject({ url: '/sr', usr: { sent: 'Morava' }, idx: 3, length: 0 })
+    expect(read[0]).toMatchObject({ url: '/sr', usr: { sent: 'Morava' }, idx: 4, length: 1 })
     expect(screen.getByRole('heading', { level: 1, name: 'Poslato' })).toBeVisible()
+
+    act(() => {
+      vite.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+    })
+
+    expect(read[1]).toMatchObject({ url: '/sr', usr: { sent: 'Morava' }, idx: 4, length: 1 })
+
+    /* And one step back in the browser is the level, at its own place, carrying nothing. */
+    const steppedBack = new Promise((done) => window.addEventListener('popstate', done, { once: true }))
+
+    window.history.back()
+    await act(async () => {
+      await steppedBack
+    })
+
+    expect(readTheEntry('', before)).toMatchObject({ url: '/sr/timovi', usr: null, idx: 3 })
   })
 })
