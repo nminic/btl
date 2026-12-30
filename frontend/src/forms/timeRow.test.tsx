@@ -344,7 +344,7 @@ describe('a time typed again from the hours', () => {
     [42.2, 7320, 43199],
     [50, 10020, 53999],
     [100, 22020, 172799],
-    [null, 300, 359999],
+    [null, 600, 359999],
   ]
   const STANDING: FormValues[] = [
     {},
@@ -368,13 +368,15 @@ describe('a time typed again from the hours', () => {
     async (km, _, start, from, to) => {
       const user = inTheRow({ km, start })
 
-      for (const [at, one] of [from, to, ...timesOf(from, to, 4)].entries()) {
+      for (const [at, one] of [from, to, ...timesOf(from, to, 3)].entries()) {
         const { digits, colons, stands: whole } = written(one)
 
         /* Each time over the one before it as well, and by each of the ways the hours are chosen. */
-        await user.click(box('Sati'))
-        await user.keyboard(`${at % 3 === 1 ? '{Backspace}' : ''}${at % 2 === 0 ? digits : colons}`)
-        expect([one, stands(), cursor()]).toEqual([one, whole, 'Sekunde'])
+        for (const keys of [colons, digits]) {
+          await user.click(box('Sati'))
+          await user.keyboard(`${at % 3 === 1 ? '{Backspace}' : ''}${keys}`)
+          expect([keys, stands(), cursor()]).toEqual([keys, whole, 'Sekunde'])
+        }
       }
     },
     20_000,

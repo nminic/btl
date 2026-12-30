@@ -142,7 +142,7 @@ export function TimeRow({
       onChange(whole)
     } else if (CLOSES_A_BOX.test(added)) {
       parted(box)
-    } else if (box === 'hours' && run.current === null && (nothing ? /^\d$/ : /^\d{4}$/).test(text)) {
+    } else if (box === 'hours' && (nothing ? /^\d$/ : /^\d{4}$/).test(text)) {
       readTheRun(box, text)
     } else if (run.current !== null && added !== '') {
       readTheRun(box, `${run.current}${added}`)
@@ -195,10 +195,7 @@ export function TimeRow({
     run.current = null
 
     if (hours !== null) {
-      if (box === 'hours') {
-        goTo('minutes')
-      }
-
+      goTo('minutes')
       arrived.current = false
       onChange(hours)
     } else if (justArrivedIn(box)) {
