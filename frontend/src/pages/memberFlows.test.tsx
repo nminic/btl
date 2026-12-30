@@ -45,6 +45,7 @@ import { withClipboard } from '../test/clipboard'
 import { expectSeen } from '../test/visibility'
 import { Membership } from './member/Membership'
 import { Messages } from './member/Messages'
+import sr from '../i18n/sr.json'
 import { proofBox } from '../test/proof'
 
 /* The flows a member walks. The one that matters most is the last: a result
@@ -2200,7 +2201,8 @@ describe('a result from entry to decision', () => {
     await user.type(await screen.findByLabelText(/^Događaj/), 'Probna trka')
     await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
-    expect(screen.getByRole('alert')).toBeVisible()
+    expect(screen.getByText(sr.form.proof.missing)).toBeVisible()
+    expect(screen.getByText(sr.form.runTime.missing)).toBeVisible()
     expect(screen.getAllByText('Ovo polje je obavezno.').length).toBeGreaterThan(0)
   })
 

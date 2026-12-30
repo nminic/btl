@@ -5,6 +5,7 @@ import { at } from '../test/at'
 import { renderAt } from '../test/render'
 import { BACK_CASES } from '../test/backCases'
 import { sources } from '../test/sources'
+import { proofBox } from '../test/proof'
 import { SLOW } from '../test/slow'
 import { typeATownTheCodebookKnows } from '../test/town'
 import { setupUser } from '../test/user'
@@ -103,7 +104,7 @@ async function fillTheRace(user: User): Promise<void> {
   await user.type(screen.getByLabelText(/Sati/), '1')
   await user.type(screen.getByLabelText(/Minuti/), '52')
   await user.type(screen.getByLabelText(/Sekunde/), '10')
-  await user.type(screen.getByLabelText(/Link ka zvaničnim/), 'https://primer.rs/rezultati')
+  await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
 }
 
 const heading = (name: string) => () => screen.findByRole('heading', { name })

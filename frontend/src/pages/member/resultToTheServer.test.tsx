@@ -238,7 +238,7 @@ describe('a run entered away from the calendar', () => {
    * route as another number. Both are refused under their own box and nothing is sent.
    */
   it(
-    'refuses a separator in the seconds and in the climb, and sends nothing',
+    'takes no separator into the seconds, refuses one in the climb, and sends nothing',
     async () => {
       const user = setupUser()
 
@@ -252,8 +252,9 @@ describe('a run entered away from the calendar', () => {
       await user.type(screen.getByLabelText(/Uspon/), '1.200')
       await send(user)
 
-      expect(await screen.findAllByText('Unesi ceo broj.')).toHaveLength(2)
-      expect(screen.getByLabelText('Sekunde')).toHaveAttribute('aria-invalid', 'true')
+      expect(await screen.findAllByText('Unesi ceo broj.')).toHaveLength(1)
+      /* The box of the seconds holds two digits and nothing else since 30.12.2026, so what stands in it is what was read. */
+      expect(screen.getByLabelText('Sekunde')).toHaveValue('30')
       expect(screen.getByLabelText(/Uspon/)).toHaveAttribute('aria-invalid', 'true')
       expect(writes()).toHaveLength(0)
     },
@@ -1048,8 +1049,8 @@ describe('a run sent back, sent again', () => {
   }, SLOW)
 
   it('goes again on the event typed over the one of a race of the calendar, with no key of the old event or of the race', async () => {
-    /* The run was sent back on race 126 of event 1133, "Beogradski maraton". Typing another name
-       over the event breaks both links: the key of the old event and the id of the race go with it,
+    /* The run was sent back on race 126 of event 1133, "Beogradski maraton". Letting go of the race and typing
+       another name over the event breaks both links: the key of the old event and the id of the race go with it,
        and the name typed is the one that travels. A body that kept either of the two numbers, or
        read the name off the run, fails here. */
     const user = setupUser()
@@ -1070,6 +1071,7 @@ describe('a run sent back, sent again', () => {
     renderAt('/sr/rezultat/novi?ponovo=97', 'competitor', ME, undefined, '2027-08-23')
 
     await screen.findByText(/Ispravljaš rezultat koji je odbijen/, undefined, SOON)
+    await user.click(screen.getByRole('button', { name: 'Promeni' }))
     await user.clear(screen.getByLabelText(/^Događaj/))
     await user.type(screen.getByLabelText(/^Događaj/), 'Nov događaj')
     /* The kind of the event he typed, emptied when the event he had chosen went (V101). */
@@ -1371,7 +1373,7 @@ describe('a run sent back, sent again', () => {
       renderAt('/sr/rezultat/novi?ponovo=95', 'competitor', ME, undefined, '2027-08-23')
 
       await screen.findByText(/Ispravljaš rezultat koji je odbijen/, undefined, SOON)
-      await user.clear(screen.getByLabelText(/^Naziv trke/))
+      await user.click(screen.getByRole('button', { name: 'Promeni' }))
       await user.type(screen.getByLabelText(/^Naziv trke/), 'Beogradski')
 
       const rows = await screen.findAllByRole('button', { name: /Beogradski maraton – / }, SOON)
@@ -1415,7 +1417,7 @@ describe('a run sent back, sent again', () => {
       renderAt('/sr/rezultat/novi?ponovo=96', 'competitor', ME, undefined, '2027-08-23')
 
       await screen.findByText(/Ispravljaš rezultat koji je odbijen/, undefined, SOON)
-      await user.clear(screen.getByLabelText(/^Naziv trke/))
+      await user.click(screen.getByRole('button', { name: 'Promeni' }))
       await user.type(screen.getByLabelText(/^Naziv trke/), 'Neka moja trka')
 
       for (const handedBack of [/^Datum trke/, /^Dužina/, /^Uspon/, /^Spust/]) {

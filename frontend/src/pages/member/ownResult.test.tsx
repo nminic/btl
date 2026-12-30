@@ -360,11 +360,11 @@ describe('a run a moderator sent back', () => {
    * out of the file: the calendar the disc serves holds no race to a limit.
    */
   it.each([
-    ['a length', 'length', 'Polumaraton iz kalendara', [/^Dužina/, /^Uspon/, /^Spust/], [/^Sati/, /^Minuti/, /^Sekunde/]],
-    ['a limit', 'time', 'Šestočasovna trka iz kalendara', [/^Sati/, /^Minuti/, /^Sekunde/], [/^Dužina/, /^Uspon/, /^Spust/]],
+    ['a length', 'length', 'Polumaraton iz kalendara', [/^Dužina/, /^Uspon/, /^Spust/], [/^Sati/, /^Minuti/, /^Sekunde/], '10. 5. 2026. · 21,1 km'],
+    ['a limit', 'time', 'Šestočasovna trka iz kalendara', [/^Sati/, /^Minuti/, /^Sekunde/], [/^Dužina/, /^Uspon/, /^Spust/], '10. 5. 2026. · 6 h'],
   ] as const)(
     'holds the day and every figure a race of %s fixes, where the race is in the calendar',
-    async (_what, kind, name, held, open) => {
+    async (_what, kind, name, held, open, line) => {
       const user = setupUser()
 
       answering(() => [
@@ -380,14 +380,23 @@ describe('a run a moderator sent back', () => {
       await user.click(await screen.findByRole('link', { name: `Ispravi i pošalji ponovo: ${name}` }, SOON))
       await screen.findByText(/Ispravljaš rezultat koji je odbijen/, undefined, SOON)
 
-      for (const locked of [/^Datum trke/, ...held]) {
-        expect(screen.getByLabelText(locked), String(locked)).toHaveAttribute('readonly')
+      /* On the one line of the race (30.12.2026), which says them, and in no box. */
+      for (const said of [/^Naziv trke/, /^Datum trke/, ...held]) {
+        expect(screen.queryByLabelText(said), String(said)).toBeNull()
       }
 
-      /* And the name of the race is not among them: the day and the figures are held for as long as
-         the race is the one it was (the link the form opens with), and the name is his to change. */
-      for (const free of [/^Naziv trke/, ...open]) {
+      expect(screen.getByText(name)).toBeVisible()
+      expect(screen.getByText(line)).toBeVisible()
+
+      for (const free of open) {
         expect(screen.getByLabelText(free), String(free)).not.toHaveAttribute('readonly')
+      }
+
+      /* And the race is his to change: the day and the figures are the race's only for as long as it is that race. */
+      await user.click(screen.getByRole('button', { name: 'Promeni' }))
+      for (const free of [/^Naziv trke/, /^Datum trke/, ...held]) {
+        expect(screen.getByLabelText(free), String(free)).not.toHaveAttribute('readonly')
+        expect(screen.getByLabelText(free), String(free)).toHaveValue('')
       }
     },
     SLOW,

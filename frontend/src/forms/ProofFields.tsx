@@ -10,6 +10,8 @@ import './ProofFields.css'
 
 type Proof = 'link' | 'photo' | 'comment'
 
+const THREE: readonly Proof[] = ['link', 'photo', 'comment']
+
 /** One field of the proof as the form asks it right now, and what stands in it. */
 export type ProofField = { field: FieldDef; value: string | boolean }
 
@@ -40,7 +42,9 @@ export function ProofFields({
 }) {
   const { t } = useI18n()
   const written = (name: Proof) => fields.filter((one) => one.field.name === name).map((one) => String(one.value)).join('')
-  const [pressed, setPressed] = useState<readonly Proof[]>([])
+  /* What arrives filled in arrives open. Asked once and not of the value as it stands, or a link would close under the reader
+     who empties it to write another. */
+  const [opened, setOpened] = useState<readonly Proof[]>(() => THREE.filter((name) => written(name) !== ''))
   const buttons = useRef<Partial<Record<Proof, HTMLButtonElement | null>>>({})
   /** Where the cursor goes once what was just pressed is drawn. */
   const owed = useRef<Proof | null>(null)
@@ -49,7 +53,7 @@ export function ProofFields({
 
   const missing = errors.link?.key === REQUIRED_KEY
   const isOpen = (name: Proof): boolean =>
-    pressed.includes(name) || written(name) !== '' || (name === 'comment' && isOpen('photo'))
+    opened.includes(name) || (name === 'comment' && isOpen('photo'))
   const goTo = (name: Proof) => document.getElementById(`field-${name}`)?.focus()
 
   useLayoutEffect(() => {
@@ -77,7 +81,7 @@ export function ProofFields({
   function press(name: Proof) {
     if (!isOpen(name)) {
       owed.current = name
-      setPressed([...pressed, name])
+      setOpened([...opened, name])
 
       /* That nothing was given is answered by opening one of them. What is wrong with a link stays said until it is put
          right: a picture beside it does not put it right. */
@@ -87,8 +91,13 @@ export function ProofFields({
     } else if (written(name) !== '' || staysOpen(name)) {
       goTo(name)
     } else {
-      setPressed(pressed.filter((one) => one !== name))
+      close(name)
     }
+  }
+
+  /** A comment a picture opened stays when the picture goes, where something is written in it. */
+  function close(name: Proof) {
+    setOpened(THREE.filter((one) => one !== name && (opened.includes(one) || (one === 'comment' && written(one) !== ''))))
   }
 
   function drop(name: Proof) {
@@ -98,7 +107,7 @@ export function ProofFields({
     if (staysOpen(name)) {
       goTo(name)
     } else {
-      setPressed(pressed.filter((one) => one !== name))
+      close(name)
       buttons.current[name]?.focus()
     }
   }

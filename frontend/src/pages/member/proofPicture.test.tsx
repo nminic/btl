@@ -214,7 +214,7 @@ describe('the picture sent as proof', () => {
       renderAt(`/sr/kalendar/${event.slug}/prijava?trka=${String(race.id)}`, 'competitor', ME, undefined, '2026-08-23')
 
       await user.upload(await proofBox(user, 'Slika'), aPictureOfTheWatch())
-      await user.click(screen.getByRole('button', { name: /Obriši/ }))
+      await user.click(screen.getByRole('button', { name: 'Ukloni sliku' }))
       await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
       await user.type(screen.getByLabelText('Sati'), '0')
       await user.type(screen.getByLabelText('Minuti'), '44')

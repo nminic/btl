@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { ClockProvider } from '../../clock/ClockProvider'
@@ -33,6 +33,7 @@ import { renderAt } from '../../test/render'
 import { refused, serverThat } from '../../test/serverAnswers'
 import { setupUser } from '../../test/user'
 import { ReportResult } from './ReportResult'
+import sr from '../../i18n/sr.json'
 import { proofBox } from '../../test/proof'
 
 /** Somebody signed in, since the form is only for members. */
@@ -114,8 +115,11 @@ describe('the way to report a result', () => {
 
     renderAt(reportAddress(EVENT, first(races)), 'competitor', ME)
 
-    for (const asked of [/Sati/, /Minuti/, /Sekunde/, /Komentar/, /Link ka zvaničnim/]) {
+    for (const asked of [/Sati/, /Minuti/, /Sekunde/]) {
       expect(await screen.findByLabelText(asked)).toBeVisible()
+    }
+    for (const proof of ['Link', 'Slika', 'Komentar']) {
+      expect(screen.getByRole('button', { name: proof })).toHaveAttribute('aria-expanded', 'false')
     }
 
     /* And none of the five the race already carries, nor the sixth it used to
@@ -319,7 +323,7 @@ describe('a result reported this way', () => {
       await user.type(screen.getByLabelText(/Minuti/), '41')
       await user.type(screen.getByLabelText(/Sekunde/), '12')
       await user.upload(
-        screen.getByLabelText(/Slika kao dokaz/),
+        await proofBox(user, 'Slika'),
         new File(['proba'], 'sat.jpg', { type: 'image/jpeg' }),
       )
       await user.type(await proofBox(user, 'Komentar'), 'Snimak sa sata, bez zvanicne liste')
@@ -364,7 +368,7 @@ describe('a result reported this way', () => {
       await user.type(await screen.findByLabelText(/Sati/), '3')
       await user.type(screen.getByLabelText(/Minuti/), '41')
       await user.type(screen.getByLabelText(/Sekunde/), '12')
-      expect(screen.getByLabelText(/Link ka zvaničnim/), 'with nothing else the link is asked for').toBeRequired()
+      expect(await proofBox(user, 'Link'), 'with nothing else the link is asked for').toBeRequired()
       await user.type(await proofBox(user, 'Komentar'), 'Sat je stao, vreme je sa telefona.')
       expect(screen.getByLabelText(/Link ka zvaničnim/), 'words did not let the link go').not.toBeRequired()
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
@@ -398,7 +402,7 @@ describe('a result reported this way', () => {
 
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
-      await waitFor(() => expect(screen.getByLabelText(/Link ka zvaničnim/)).toHaveAttribute('aria-invalid', 'true'), SOON)
+      expect(await screen.findByText(sr.form.proof.missing, undefined, SOON)).toBeVisible()
       expect(route.sent()).toEqual([])
     } finally {
       route.stop()
@@ -406,10 +410,7 @@ describe('a result reported this way', () => {
   }, SLOW)
 
   it('refuses a form that was never filled in', async () => {
-    /* Four boxes and not three since 23.08.2026: the address of the official
-       results is asked for here exactly as it is asked for on the form outside
-       the calendar, and it is obligatory unless a picture stands in its place
-       (the rulebook's article „Dokazi", forms/validate.ts). */
+    /* One sentence for each of the two things that are missing, and none for a single box (the draft of 30.12.2026). */
     const { races } = await racesOf(EVENT)
     const user = setupUser()
 
@@ -418,7 +419,11 @@ describe('a result reported this way', () => {
     await screen.findByLabelText(/Sati/)
     await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
-    expect(screen.getAllByText('Ovo polje je obavezno.')).toHaveLength(4)
+    expect([...document.querySelectorAll('.field__error')].map((one) => one.textContent)).toEqual([
+      sr.form.runTime.missing,
+      sr.form.proof.missing,
+    ])
+    expect(screen.getByLabelText('Sati')).toHaveFocus()
   })
 
   it('confirms nothing where the server refused it, and keeps the form as it was', async () => {

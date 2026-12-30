@@ -3,6 +3,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -1203,12 +1204,15 @@ export function FormRenderer({
    * anything at all. A list would have to name the errors, and the errors are not what
    * this waits for: the draw is.
    *
+   * <p><b>With the draw and not after it</b> (30.12.2026): an effect still waiting from an earlier draw runs between the
+   * press and the draw of the errors, found nothing wrong yet and spent what was owed.
+   *
    * <p>The scroll is <b>not</b> prevented here, unlike the landmark on a new screen
    * (`app/useNewScreen.ts`). There the scroll had just been put where it belongs and
    * focus would have undone it; here the field may be below the fold and taking the
    * reader to it is the whole point.
    */
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!owed.current) {
       return
     }
@@ -1222,7 +1226,7 @@ export function FormRenderer({
   /** Where the cursor goes once an entry was chosen or let go, because the box it stood in is gone with the draw. */
   const goesTo = useRef<string | null>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (goesTo.current !== null) {
       sheet.current?.querySelector<HTMLElement>(goesTo.current)?.focus()
       goesTo.current = null

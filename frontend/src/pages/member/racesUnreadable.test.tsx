@@ -395,7 +395,7 @@ describe('where the keyboard is when the list that could not be read has been re
 
     const field = within(fieldOf(nameBox()))
     const button = await field.findByRole('button', { name: RETRY }, SOON)
-    const elsewhere = inputElement(screen.getByLabelText(/Link/))
+    const elsewhere = inputElement(screen.getByLabelText(/^Dužina/))
 
     answers.set('/api/races', read)
     elsewhere.focus()
