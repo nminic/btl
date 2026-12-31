@@ -263,22 +263,24 @@ describe('DateSwitch', () => {
 describe('a moved clock survives a reload', () => {
   const KEY = 'btl.simulated-day'
 
+  /* A day gone by, because a clock moved to today is not moved: written as 31.12.2026, these fell on that day. */
+
   it('is left behind in the tab, and picked up again', () => {
     const { unmount } = renderClock()
 
-    fireEvent.change(theDay(), { target: { value: '31/12/2026' } })
-    expect(sessionStorage.getItem(KEY)).toBe('2026-12-31')
+    fireEvent.change(theDay(), { target: { value: '31/12/2025' } })
+    expect(sessionStorage.getItem(KEY)).toBe('2025-12-31')
 
     // The reload: everything goes and comes back, and the tab is what is left.
     unmount()
     renderClock()
 
-    expect(screen.getByTestId('danas')).toHaveTextContent('2026-12-31')
+    expect(screen.getByTestId('danas')).toHaveTextContent('2025-12-31')
   })
 
   it('is forgotten when the clock is given back', async () => {
     const user = setupUser()
-    renderClock('2026-12-31')
+    renderClock('2025-12-31')
 
     await user.click(screen.getByLabelText('Vrati na stvarni datum'))
 
@@ -316,11 +318,11 @@ describe('a moved clock survives a reload', () => {
 
     try {
       renderClock()
-      fireEvent.change(theDay(), { target: { value: '31/12/2026' } })
+      fireEvent.change(theDay(), { target: { value: '31/12/2025' } })
 
       // The day still moves. It just will not survive a reload, which is the
       // better of the two ways to be wrong.
-      expect(screen.getByTestId('danas')).toHaveTextContent('2026-12-31')
+      expect(screen.getByTestId('danas')).toHaveTextContent('2025-12-31')
 
       fireEvent.click(screen.getByLabelText('Vrati na stvarni datum'))
       expect(screen.getByTestId('simulirano')).toHaveTextContent('ne')
@@ -332,7 +334,7 @@ describe('a moved clock survives a reload', () => {
   it('is not read in a production build', () => {
     /* The switch is not there to have written it, so anything in that slot was
        put there by hand. It moves nothing. */
-    sessionStorage.setItem(KEY, '2026-12-31')
+    sessionStorage.setItem(KEY, '2025-12-31')
     vi.stubEnv('DEV', false)
 
     renderClock()
@@ -358,7 +360,7 @@ describe('a moved clock survives a reload', () => {
   })
 
   it('starts on the day a test asked for, whatever the tab remembers', () => {
-    sessionStorage.setItem(KEY, '2026-12-31')
+    sessionStorage.setItem(KEY, '2025-12-31')
 
     renderClock('2027-03-01')
 
