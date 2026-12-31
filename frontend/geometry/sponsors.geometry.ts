@@ -120,6 +120,34 @@ for (const at of WIDTHS) {
 
     await page.evaluate(() => Promise.all([...document.querySelectorAll<HTMLImageElement>('img.sponsor-day__logo, img.sponsor-strip__logo')].map((one) => one.decode())))
 
+    /* THE CALENDAR COUNTS ITS ROWS AGAIN ON THE FRAME AFTER ITS HEIGHT CHANGED (`home/rowsThatFit.ts`), so the page is
+       read once the number of races and the room round the logo have stood still for twenty frames. Read at once, it
+       was six races of the seven it settles on, about once in forty openings. */
+    await page.evaluate(
+      () =>
+        new Promise<void>((settled) => {
+          const now = () =>
+            `${String(document.querySelectorAll('.home__next .extract__row').length)} ${document.querySelector<HTMLElement>('.home__split--sponsored')?.style.getPropertyValue('--sponsor-room') ?? ''}`
+          let before = now()
+          let still = 0
+
+          const look = () => {
+            const seen = now()
+
+            still = seen === before ? still + 1 : 0
+            before = seen
+
+            if (still >= 20) {
+              settled()
+            } else {
+              requestAnimationFrame(look)
+            }
+          }
+
+          requestAnimationFrame(look)
+        }),
+    )
+
     const seen = await page.evaluate(() => {
       const box = (element: Element | null) => {
         if (element === null) {
