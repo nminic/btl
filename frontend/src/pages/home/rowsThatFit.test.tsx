@@ -39,8 +39,10 @@ const event = (id: number): BtlEvent => ({
 
 const TWELVE = Array.from({ length: 12 }, (_, index) => event(index + 1))
 
-function draw(events: BtlEvent[], sponsored: boolean) {
-  return render(
+const draw = (events: BtlEvent[], sponsored: boolean) => render(page(events, sponsored))
+
+function page(events: BtlEvent[], sponsored: boolean) {
+  return (
     <I18nProvider locale="sr">
       <MemoryRouter>
         {/* The grid `Home.tsx` stands it in, which carries the second class only with a sponsor. */}
@@ -48,7 +50,7 @@ function draw(events: BtlEvent[], sponsored: boolean) {
           <CalendarExtract events={events} races={[]} today="2027-04-01" sponsored={sponsored} />
         </div>
       </MemoryRouter>
-    </I18nProvider>,
+    </I18nProvider>
   )
 }
 
@@ -60,6 +62,7 @@ const room = { list: 0, row: 0, tail: 0 }
 /** What the grid says stands round the logo of the sponsor. */
 const roundTheLogo = () => screen.getByTestId('grid').style.getPropertyValue(SPONSOR_ROOM)
 let observed: (() => void)[] = []
+let frames: ((() => void) | undefined)[] = []
 const disconnected = vi.fn()
 
 class Watching {
@@ -75,13 +78,27 @@ class Watching {
   }
 }
 
-/** The window grows or shrinks: what was measured is measured again. */
-function resized() {
+function told() {
   act(() => {
-    for (const told of observed) {
-      told()
+    for (const one of observed) {
+      one()
     }
   })
+}
+
+/** The next frame comes, with whatever was still waiting for it. */
+function drawnAgain() {
+  act(() => {
+    for (const waiting of frames.splice(0)) {
+      waiting?.()
+    }
+  })
+}
+
+/** The window grows or shrinks: what was measured is measured again. */
+function resized() {
+  told()
+  drawnAgain()
 }
 
 describe('the races of „Priprema, pozor, SAD!"', () => {
@@ -92,6 +109,7 @@ describe('the races of „Priprema, pozor, SAD!"', () => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
     observed = []
+    frames = []
     disconnected.mockClear()
   })
 
@@ -102,6 +120,10 @@ describe('the races of „Priprema, pozor, SAD!"', () => {
     room.row = row
     room.tail = 0
     vi.stubGlobal('ResizeObserver', Watching)
+    vi.stubGlobal('requestAnimationFrame', (told: () => void) => frames.push(told))
+    vi.stubGlobal('cancelAnimationFrame', (one: number) => {
+      frames[one - 1] = undefined
+    })
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const last = this.tagName === 'LI' && this.nextElementSibling === null
 
@@ -139,8 +161,16 @@ describe('the races of „Priprema, pozor, SAD!"', () => {
     function drawn() {
       laidOut(2, 353, 50)
       room.tail = 13
-      draw(TWELVE, true)
+      const { rerender, unmount } = draw(TWELVE, true)
+
+      again = (events) => {
+        rerender(page(events, true))
+      }
+      gone = unmount
     }
+
+    let again: (events: BtlEvent[]) => void
+    let gone: () => void
 
     it('and the number of races stays what it was before the logo was given anything', () => {
       drawn()
@@ -188,6 +218,58 @@ describe('the races of „Priprema, pozor, SAD!"', () => {
       resized()
       expect(rows()).toBe(8)
       expect(roundTheLogo()).toBe('13.00px')
+    })
+
+    /* At the edge of the eighth row, where each of the two layouts measures a hundredth its own way. MUTATION: one
+       measure for both ways, which answers seven, then eight, then seven. */
+    it('and keeps the number it has at the very edge of another', () => {
+      drawn()
+      leaves(399.51)
+      resized()
+      expect(rows()).toBe(8)
+
+      leaves(399.49)
+      resized()
+      expect(rows()).toBe(8)
+
+      leaves(398.9)
+      resized()
+      expect(rows()).toBe(7)
+
+      leaves(399.49)
+      resized()
+      expect(rows()).toBe(7)
+    })
+
+    /* The one race a filter leaves is the last one, 37 tall and not 50. MUTATION: its height for the height of a row. */
+    it('and leaves the logo where it stood when a filter leaves one race', () => {
+      drawn()
+      leaves(366)
+      again(TWELVE.slice(0, 1))
+
+      expect(rows()).toBe(1)
+      expect(roundTheLogo()).toBe('29.00px')
+    })
+
+    it('and not before the next frame, once for however many times it is told', () => {
+      drawn()
+      leaves(405)
+      told()
+      told()
+
+      expect(roundTheLogo()).toBe('29.00px')
+      expect(frames.filter((one) => one !== undefined)).toHaveLength(1)
+
+      drawnAgain()
+      expect(roundTheLogo()).toBe('18.00px')
+    })
+
+    it('and waits for no frame once it is gone', () => {
+      drawn()
+      told()
+      gone()
+
+      expect(frames.filter((one) => one !== undefined)).toHaveLength(0)
     })
 
     it('and leaves it to the sheet in one column', () => {

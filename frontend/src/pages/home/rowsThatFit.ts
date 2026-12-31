@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 /**
  * HOW MANY RACES „Priprema, pozor, SAD!" SHOWS (PDL P24, variant A, owner 18.11.2026, changed 20.12.2026).
@@ -52,6 +52,9 @@ export const SPONSOR_ROOM = '--sponsor-room'
 /** Under this many pixels a measure is the same measure: a fraction the browser rounded is not a change. */
 const SAME = 0.5
 
+/** What the last count answered: how many rows, and how much shorter the last of them stood. */
+type Counted = { rows: number; tail: number }
+
 /**
  * WHAT THE CALENDAR HAS OVER ITS WHOLE ROWS IS GIVEN TO THE LOGO UNDER IT (owner, 31.12.2026: „Moze malo da se
  * otkine iz gornjeg kalendarskog boksa ovaj prazan prostor i da se rasporedi iznad i ispod logoa sponzora?"), and
@@ -61,20 +64,31 @@ const SAME = 0.5
  * loses: counted off the list alone, the room given away would be gone at the next count, taken back, and
  * found again at the one after it. The last race stands without its own padding and line, and those are the logo's
  * too (`tail`), so the number of races is what it was before the logo was given anything.
+ *
+ * **One race alone is the last race**, and says nothing of how tall the others are: a filter that leaves one keeps
+ * the difference of the last count, so the logo stands where it stood.
+ *
+ * **And a number once answered holds by half a pixel more than it took to reach it.** The two layouts a count
+ * chooses between are measured to a fraction each, so at the very edge of another row either would send it to
+ * the other, for as long as the page is open.
  */
-function shared(room: HTMLElement, grid: HTMLElement, row: number, last: number): number {
-  const tail = row - last
+function shared(room: HTMLElement, grid: HTMLElement, heights: number[], before: Counted): Counted {
+  const tallest = Math.max(...heights)
+  const tail = heights.length > 1 ? tallest - Math.min(...heights) : before.tail
+  const row = heights.length > 1 ? tallest : tallest + tail
   const written = grid.style.getPropertyValue(SPONSOR_ROOM)
   const given = written === '' ? tail : Number.parseFloat(written)
   const whole = room.getBoundingClientRect().height + given
-  const rows = Math.max(AT_LEAST_WITH_A_SPONSOR, Math.floor((whole + SAME) / row))
+  const kept = Math.floor((whole + 2 * SAME) / row)
+  const fits = kept === before.rows ? kept : Math.floor((whole + SAME) / row)
+  const rows = Math.max(AT_LEAST_WITH_A_SPONSOR, fits)
   const over = Math.max(0, whole - rows * row) + tail
 
   if (written === '' || Math.abs(over - given) >= SAME) {
     grid.style.setProperty(SPONSOR_ROOM, `${over.toFixed(2)}px`)
   }
 
-  return rows
+  return { rows, tail }
 }
 
 /**
@@ -111,6 +125,7 @@ export function useRowsThatFit(
 ): number {
   const alone = sponsored ? AT_LEAST_WITH_A_SPONSOR : FITS_WITHOUT_A_SPONSOR
   const [rows, setRows] = useState<number | null>(null)
+  const counted = useRef<Counted>({ rows: 0, tail: 0 })
 
   useLayoutEffect(() => {
     const at = list.current
@@ -143,7 +158,8 @@ export function useRowsThatFit(
       }
 
       if (grid !== null) {
-        setRows(shared(room, grid, row, Math.min(...heights)))
+        counted.current = shared(room, grid, heights, counted.current)
+        setRows(counted.current.rows)
         return
       }
 
@@ -152,10 +168,22 @@ export function useRowsThatFit(
 
     count()
 
-    const watching = new ResizeObserver(count)
+    /* With a sponsor the count changes the height of the very list it was told about, so it waits for the next
+       frame: answered on the spot, the browser reports „ResizeObserver loop completed with undelivered
+       notifications" as an error of the page. */
+    let next = 0
+    const watching = new ResizeObserver(
+      grid === null
+        ? count
+        : () => {
+            cancelAnimationFrame(next)
+            next = requestAnimationFrame(count)
+          },
+    )
     watching.observe(room)
 
     return () => {
+      cancelAnimationFrame(next)
       watching.disconnect()
     }
   }, [list, sponsored, available])
