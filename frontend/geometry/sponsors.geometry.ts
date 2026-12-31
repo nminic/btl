@@ -19,6 +19,8 @@ import { THE_DAY_THE_SUITE_IS_READ_AS } from '../src/test/theDay.ts'
  * - **the box stands 8px lower than the cards of the page** („Smanji još boks za 5 px", owner, 20.12.2026): 6px
  *   between its title, its logo and its text, and with that the calendar of the day the suite is read as has
  *   room for a **seventh race** at 1280 and 1366 (4.8px short before);
+ * - **what the calendar has over stands round the logo**, as much over it as under it, and under the last race stands
+ *   the padding of its card and nothing else (owner, 31.12.2026: „da se rasporedi iznad i ispod logoa sponzora");
  * - **the logo alone is the link** (owner, 20.12.2026: „Kako bi bilo da se izbaci linkovan naziv, nego da samo
  *   logo bude link?"): the link is as tall as the logo and no taller, the name is written nowhere in the box,
  *   and a keyboard that reaches the link draws a ring round it;
@@ -153,6 +155,8 @@ for (const at of WIDTHS) {
         theBox: box(one('.sponsor-day')),
         underTheText: Number.parseFloat(getComputedStyle(one('.sponsor-day') ?? text).paddingBottom) + Number.parseFloat(getComputedStyle(one('.sponsor-day') ?? text).borderBottomWidth),
         logo: box(one('.sponsor-day__logo')),
+        heading: box(one('#sponsor-heading')),
+        underTheList: Number.parseFloat(getComputedStyle(one('.home__next > .card') ?? text).paddingBottom) + Number.parseFloat(getComputedStyle(one('.home__next > .card') ?? text).borderBottomWidth),
         link: box(one('.sponsor-day__link')),
         gap: Number.parseFloat(getComputedStyle(one('.sponsor-day') ?? text).rowGap),
         nameWritten: one('.sponsor-day__name') !== null,
@@ -205,6 +209,16 @@ for (const at of WIDTHS) {
     for (const row of seen.rows) {
       expect(row.bottom, 'a race stands out of the bottom of its card').toBeLessThanOrEqual(seen.card.bottom + SAME)
     }
+
+    /* ROUND THE LOGO: as much over it as under it, at least the 12px and the line the last race gave up, and nothing
+       left under that race but its card's own padding. MUTATIONS: the padding of `.sponsor-day__top` gone; `given` left
+       out of the count (`rowsThatFit.ts`), which leaves a row's worth of emptiness under the last race. */
+    const over = seen.logo.top - seen.heading.bottom
+    const under = seen.textBox.top - seen.logo.bottom
+
+    expect(Math.abs(over - under), `${String(over)}px over the logo and ${String(under)}px under it`).toBeLessThanOrEqual(ONE_PIXEL)
+    expect(over, 'the logo was given nothing').toBeGreaterThanOrEqual(6 + 6.5 - SAME)
+    expect(seen.card.bottom - seen.underTheList - (seen.rows.at(-1)?.bottom ?? 0), 'an empty strip under the last race').toBeLessThanOrEqual(ONE_PIXEL)
 
     /* THE BOX: the text of the page, whole, in its own width. */
     expect(seen.textSize).toBe(1)

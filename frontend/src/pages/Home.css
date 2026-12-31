@@ -218,9 +218,10 @@
 
   /* With a sponsor, never fewer than six rows (owner, 20.12.2026: „kalendar treba da prikazuje bar 6
      trka"): the list weighs nothing (`contain: size`), so what it is given is a floor of six rows, each
-     the padding above and below (`.extract__row`), its line, and the line under it. */
+     the padding above and below (`.extract__row`), its line, and the line under it, less what stands
+     round the logo of the sponsor instead of under the races (`--sponsor-room`, below). */
   .home__split--sponsored .home__next .extract {
-    min-block-size: calc(6 * (2 * var(--space-12) + 1px + 1lh));
+    min-block-size: calc(6 * (2 * var(--space-12) + 1px + 1lh) - var(--sponsor-room));
   }
 
   /* And the box that holds it does not give way under it: left to `min-block-size: 0` it was shrunk to
@@ -1117,10 +1118,27 @@
   gap: var(--space-6);
 }
 
+/* WHAT THE CALENDAR HAS OVER STANDS ROUND THE LOGO, HALF OVER IT AND HALF UNDER IT (owner, 31.12.2026: „Moze
+   malo da se otkine iz gornjeg kalendarskog boksa ovaj prazan prostor i da se rasporedi iznad i ispod
+   logoa sponzora?"). `home/rowsThatFit.ts` writes how much that is in two columns, where the calendar runs to
+   whole rows; in one column, and until it is measured, it is the room under the last race and the line
+   under it, which the calendar above has given up on every width (`.extract__row:last-child`, below). */
+.home__split--sponsored {
+  --sponsor-room: calc(var(--space-12) + 1px);
+}
+
 .sponsor-day__top {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding-block: calc(var(--sponsor-room) / 2);
+}
+
+/* The last race over a sponsor: the padding of the card is what stands under it, and not its own padding and
+   a line with nothing under it as well. */
+.home__split--sponsored .extract__row:last-child {
+  padding-block-end: 0;
+  border-block-end: 0;
 }
 
 .sponsor-day__link {

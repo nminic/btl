@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { TWO_COLUMNS } from './rowsThatFit'
+import { SPONSOR_ROOM, TWO_COLUMNS } from './rowsThatFit'
 
 /**
  * THE TWO ENDS OF VARIANT A THAT MEET IN THE STYLESHEET (PDL P24, owner 18.11.2026).
@@ -67,7 +67,7 @@ describe('the stylesheet of the front page', () => {
     const list = /\.home__split--sponsored \.home__next \.extract \{([^}]*)\}/.exec(split)?.[1] ?? ''
     const box = /\.home__split--sponsored \.home__next \{([^}]*)\}/.exec(split)?.[1] ?? ''
 
-    expect(list).toContain('min-block-size: calc(6 * (2 * var(--space-12) + 1px + 1lh));')
+    expect(list).toContain('min-block-size: calc(6 * (2 * var(--space-12) + 1px + 1lh) - var(--sponsor-room));')
     expect(box).toContain('min-block-size: min-content;')
   })
 
@@ -119,6 +119,14 @@ describe('the box of the sponsor of the day and its strip, as the owner set them
 
   it('takes nothing of the column over inside the box: the logo and the name are not given the room that is left', () => {
     expect(rule('.sponsor-day__top')).not.toContain('flex: 1')
+  })
+
+  /* „da se rasporedi iznad i ispod logoa sponzora" (owner, 31.12.2026): half and half, of the name
+     `rowsThatFit.ts` writes, and the last race over it stands without its own padding and line. */
+  it('stands what the calendar has over round the logo, half over it and half under it', () => {
+    expect(rule('.sponsor-day__top')).toContain(`padding-block: calc(var(${SPONSOR_ROOM}) / 2);`)
+    expect(rule('.home__split--sponsored')).toContain(`${SPONSOR_ROOM}: calc(var(--space-12) + 1px);`)
+    expect(rule('.home__split--sponsored .extract__row:last-child')).toMatch(/padding-block-end: 0;\s*border-block-end: 0;/)
   })
 
   /* „U donjim trakama ne zelim okvir nego da ide direktno na tamnu pozadinu beli logo providan." MUTATION: the

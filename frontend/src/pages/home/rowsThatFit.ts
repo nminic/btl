@@ -44,6 +44,40 @@ export const FITS_WITHOUT_A_SPONSOR = 9
 export const TWO_COLUMNS = '(min-width: 53.75em)'
 
 /**
+ * What stands round the logo of the sponsor of the day, half over it and half under it (`Home.css`,
+ * `.sponsor-day__top`), written on the grid both of them stand in.
+ */
+export const SPONSOR_ROOM = '--sponsor-room'
+
+/** Under this many pixels a measure is the same measure: a fraction the browser rounded is not a change. */
+const SAME = 0.5
+
+/**
+ * WHAT THE CALENDAR HAS OVER ITS WHOLE ROWS IS GIVEN TO THE LOGO UNDER IT (owner, 31.12.2026: „Moze malo da se
+ * otkine iz gornjeg kalendarskog boksa ovaj prazan prostor i da se rasporedi iznad i ispod logoa sponzora?"), and
+ * the answer is how many rows there are.
+ *
+ * **The room is the list AND what the logo was already given**, because what the logo takes the list
+ * loses: counted off the list alone, the room given away would be gone at the next count, taken back, and
+ * found again at the one after it. The last race stands without its own padding and line, and those are the logo's
+ * too (`tail`), so the number of races is what it was before the logo was given anything.
+ */
+function shared(room: HTMLElement, grid: HTMLElement, row: number, last: number): number {
+  const tail = row - last
+  const written = grid.style.getPropertyValue(SPONSOR_ROOM)
+  const given = written === '' ? tail : Number.parseFloat(written)
+  const whole = room.getBoundingClientRect().height + given
+  const rows = Math.max(AT_LEAST_WITH_A_SPONSOR, Math.floor((whole + SAME) / row))
+  const over = Math.max(0, whole - rows * row) + tail
+
+  if (written === '' || Math.abs(over - given) >= SAME) {
+    grid.style.setProperty(SPONSOR_ROOM, `${over.toFixed(2)}px`)
+  }
+
+  return rows
+}
+
+/**
  * The number of races, given the list they stand in.
  *
  * In two columns, with a sponsor or without, the list is as tall
@@ -88,23 +122,32 @@ export function useRowsThatFit(
     /* Named here rather than read off the ref inside, so what is measured is the element the effect
        was set up for (`useColumns`'s own reason). */
     const room: HTMLElement = at
+    /* There with a sponsor of the day and not without one (`Home.tsx`), so it says which of the two this is. */
+    const grid = room.closest<HTMLElement>('.home__split--sponsored')
 
     function count() {
       if (!window.matchMedia(TWO_COLUMNS).matches) {
+        grid?.style.removeProperty(SPONSOR_ROOM)
         setRows(null)
         return
       }
 
       /* The rows are of one height (a name never wraps, `.extract__name`), so the tallest of them is
          the height of any. */
-      const row = Math.max(0, ...[...room.children].map((one) => one.getBoundingClientRect().height))
+      const heights = [...room.children].map((one) => one.getBoundingClientRect().height)
+      const row = Math.max(0, ...heights)
 
       /* Nothing laid out yet: the number stands where it was. */
       if (row === 0) {
         return
       }
 
-      setRows(Math.max(sponsored ? AT_LEAST_WITH_A_SPONSOR : 1, Math.floor(room.getBoundingClientRect().height / row)))
+      if (grid !== null) {
+        setRows(shared(room, grid, row, Math.min(...heights)))
+        return
+      }
+
+      setRows(Math.max(1, Math.floor(room.getBoundingClientRect().height / row)))
     }
 
     count()
