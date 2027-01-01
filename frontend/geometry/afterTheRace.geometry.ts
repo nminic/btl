@@ -378,8 +378,8 @@ for (const at of WIDTHS) {
   })
 }
 
-/* Six years and a long surname leave the last column the least room, where the reader is told nothing of who is going and
-   the column is a link. */
+/* Six years and a long surname leave the last column the least room, on the page of a race still ahead read by somebody
+   who is told nothing of who is going, where that column is a link. */
 const LONG_AGO = [2022, 2023, 2024].map((year, at) => event(2 + at, year, at === 0 ? null : 1 + at))
 const SIX: Answers = {
   ...answers(9, null),
@@ -402,7 +402,8 @@ const SIX: Answers = {
 
 for (const at of WIDTHS) {
   test(`the last year of a long club is enough for a finger beside a long surname, ${label(at)}`, async ({ open }) => {
-    const { page, probe } = await open(at, PATH, '.club__year', SIX)
+    /* The page of the race still ahead, whose own year has no column. */
+    const { page, probe } = await open(at, '/sr/kalendar/nasa-trka-2028', '.club__year', SIX)
     const widths = await page
       .locator('.club thead th:last-child > .club__year')
       .evaluateAll((years) => years.map((one) => one.getBoundingClientRect().width))
