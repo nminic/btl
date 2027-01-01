@@ -52,6 +52,15 @@ describe('the month', () => {
   })
 })
 
+describe('the steps from month to month', () => {
+  it('are drawn as the buttons they were, with no line of a link under them and in the ink of the page', () => {
+    for (const step of [ruleFor(calendar, '.calendar__step', 'Calendar.css'), ruleFor(month, '.calendar__following', 'Month.css')]) {
+      expect(step.getPropertyValue('text-decoration')).toBe('none')
+      expect(step.getPropertyValue('color')).toBe('var(--text)')
+    }
+  })
+})
+
 describe('the page of one day', () => {
   it('keeps five dots to a line, from the token the dots are drawn from', () => {
     const row = ruleFor(calendar, '.chip__lengths', 'Calendar.css')

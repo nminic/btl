@@ -1,8 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { configure, screen, waitFor, within } from '@testing-library/react'
 import type { BtlEvent, Race, Result } from '../../data/types'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { aRace, aResult } from '../../test/raceHistory'
 import { SLOW } from '../../test/slow'
+
+/* A wait that gets stuck falls on its own claim and not on the clock of the case. */
+configure({ asyncUtilTimeout: SLOW / 4 })
 
 /**
  * THE WAY BACK TO THE ONE RUNNING OUR MEMBERS CAME TO, on the page of a race still ahead that has no „Klub lojalnosti" whose
