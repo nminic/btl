@@ -499,6 +499,8 @@ describe('a sentence with a value put into it', () => {
       /* The boxes of an event that is over (26.12.2026). Every number is a figure before its noun, which follows it through
          the plural forms („3 puta") or is said with its unit („uspon 420 m"); the races nobody of ours ran and the
          runnings of the history stand in a list after a colon. */
+      /* „{race}, {when}", the name of a race and its year or its day, each standing by itself (01.01.2027). */
+      'event.after.club.edition',
       'event.after.club.times',
       'event.after.finish.climb',
       'event.after.finish.nobody',
