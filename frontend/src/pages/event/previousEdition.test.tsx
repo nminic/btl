@@ -76,8 +76,9 @@ describe('the line about the running before', () => {
     ['a second running on the day of the one with a result', another(30, '2026-04-14')],
   ])('stays beside %s, without results', async (_, more) => {
     await open(ranIn(2026), { events: [...BEHIND, more] })
+    await read()
 
-    await waitFor(() => expect(lines()).toHaveLength(1))
+    expect(lines()).toHaveLength(1)
     expect(lines()[0]).toHaveTextContent('14. april 2026.')
   }, SLOW)
 
