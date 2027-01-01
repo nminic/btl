@@ -666,6 +666,8 @@
 
 /* The last cell has no padding on that side, and a link past it would be cut by the box the table scrolls in. */
 .club th:last-child > .club__year {
+  /* Without the padding of that side a short year would be too narrow for a finger (WCAG 2.2 SC 2.5.8). */
+  min-inline-size: 24px;
   margin-inline-end: 0;
   padding-inline-end: 0;
 }

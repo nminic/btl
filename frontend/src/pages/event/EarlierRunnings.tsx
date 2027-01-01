@@ -73,7 +73,7 @@ export function PastUnreadable({ failed }: { failed: FailedRead }) {
   )
 }
 
-/** The way to the one running our members came to, where there is no club whose years would lead there (owner, 01.01.2027:
+/** The way to the running before this one, where there is no club whose years would lead there (owner, 01.01.2027:
  *  „Kreni sa vezama između trka"). */
 function PreviousEdition({ edition }: { edition: Edition }) {
   const { locale, t } = useI18n()
@@ -89,7 +89,8 @@ function PreviousEdition({ edition }: { edition: Edition }) {
 /**
  * THE SAME TWO BOXES BEFORE THE RACE AND ON ITS DAYS, where the page reads nothing of the results itself. Nothing at all
  * until they are read: the page is whole without them, and a box held open for them would be a hole that sometimes closes.
- * Where the race has one running behind it and so no boxes, one line leads to that running, under the others.
+ * Where the race has one running with results behind it and so no boxes, one line under the others leads to it, if no
+ * running between it and this one stands without results.
  *
  * @param going who is going, where this reader is shown them (`GoingToEvent.tsx`): the column stands once somebody is
  */
@@ -121,9 +122,13 @@ export function EarlierRunnings({
   const ran = editions.data.filter((one) => one.date <= event.date && (one.id !== event.id || one.results.length > 0))
 
   if (!hasAPast(ran)) {
-    const only = ran.find((one) => one.id !== event.id && one.results.length > 0)
+    const others = ran.filter((one) => one.id !== event.id)
+    const only = others.find((one) => one.results.length > 0)
+    /* „Previous edition" is not said of a running that a newer one stands after, with results or without, run or still
+       ahead (owner, 01.01.2027: „Kreni", on never skipping such a running). */
+    const previous = only !== undefined && others.every((one) => one.date <= only.date)
 
-    return place === 'under' && only !== undefined ? <PreviousEdition edition={only} /> : null
+    return place === 'under' && previous ? <PreviousEdition edition={only} /> : null
   }
 
   const itself = editions.data.find((one) => one.id === event.id)
