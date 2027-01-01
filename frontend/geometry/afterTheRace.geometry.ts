@@ -345,7 +345,8 @@ for (const at of WIDTHS) {
 
 for (const at of WIDTHS) {
   test(`a year of the club that leads to its running is enough for a finger and looks as the year of the page does, ${label(at)}`, async ({ open }) => {
-    const { page } = await open(at, PATH, '.club__year', answers(9, ME))
+    /* The page of the year before, so the last column, whose cell has no padding on its outer side, is a link. */
+    const { page } = await open(at, '/sr/kalendar/nasa-trka-2026', '.club__year', answers(9, ME))
     const years = await page.locator('.club thead').evaluate((head) => {
       const here = head.querySelector('.club__here')
       const edge = head.closest('table')?.getBoundingClientRect().right ?? Number.NaN
