@@ -938,6 +938,12 @@
   .my-day__figures > * {
     font-size: 1.75rem;
   }
+
+  /* The last year has no padding on its outer side, and beside a long surname its column is left narrower than a finger
+     (WCAG 2.2 SC 2.5.8). Only here: a least width moves the columns of a table that had the room as well. */
+  .club th:last-child > .club__year {
+    min-inline-size: 24px;
+  }
 }
 
 /* What is said in colour stays in it where the reader's own colours replace every other. */

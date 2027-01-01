@@ -705,6 +705,16 @@ describe('the list of days, where seven columns do not fit', () => {
     expect(router.state.location.search).toBe('?mesec=2027-07')
   })
 
+  it('is drawn as the way on, and no press on it turns into a drag', async () => {
+    onATelephone()
+    await july([WEEKEND, EARLY], RACES)
+
+    const on = screen.getByRole('link', { name: /^Sledeći mesec, / })
+
+    expect(on).toHaveClass('calendar__following')
+    expect(on).toHaveAttribute('draggable', 'false')
+  })
+
   it('tells a search engine where the calendar ends at the end of the list too', async () => {
     onATelephone()
     await july([WEEKEND, EARLY], RACES)

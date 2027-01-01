@@ -1,9 +1,18 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { first, htmlElement, must } from '../test/at'
+import { aRace, anEvent } from '../test/raceHistory'
 import { moderatorWith, renderAt } from '../test/render'
+import { serverThat } from '../test/serverAnswers'
 import { setupUser } from '../test/user'
 
 describe('Calendar', () => {
+  let stop = () => {}
+
+  afterEach(() => {
+    stop()
+    stop = () => {}
+  })
+
   it('opens on a month that has something in it', async () => {
     renderAt('/sr/kalendar')
 
@@ -28,6 +37,35 @@ describe('Calendar', () => {
 
     expect(await screen.findByRole('link', { name: 'Prethodni mesec' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Sledeći mesec' })).toBeVisible()
+  })
+
+  it('draws each step as a step, and lets no press on one turn into a drag', async () => {
+    renderAt('/sr/kalendar?mesec=2027-05')
+
+    for (const name of ['Prethodni mesec', 'Sledeći mesec']) {
+      const step = await screen.findByRole('link', { name })
+
+      expect(step).toHaveClass('calendar__step')
+      expect(step).toHaveAttribute('draggable', 'false')
+    }
+  })
+
+  it('counts the days of the races in where the calendar ends, and not only the days of the events', async () => {
+    /* The last event begins on the last day of May and its second race is run in June. */
+    const last = anEvent(1, '2027-05-31')
+    const answers: Record<string, unknown> = {
+      '/api/events': [last],
+      '/api/races': [aRace(10, last), aRace(11, last, { date: '2027-06-01' })],
+    }
+
+    stop = serverThat((path) => {
+      const name = path.replace(/\?lang=[a-z]+$/, '')
+
+      return Object.hasOwn(answers, name) ? Response.json(answers[name]) : null
+    }).stop
+    renderAt('/sr/kalendar?mesec=2027-05')
+
+    expect(await screen.findByRole('link', { name: 'Sledeći mesec' })).not.toHaveAttribute('rel')
   })
 
   it('has a month of its own as the address of each step, over the end of a year too, and keeps nothing else of the query', async () => {

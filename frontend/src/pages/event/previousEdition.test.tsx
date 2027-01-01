@@ -1,4 +1,5 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, screen, waitFor, within } from '@testing-library/react'
+import { loadResource, ONE_EVENTS_DOOR } from '../../data/client'
 import type { BtlEvent, Race, Result } from '../../data/types'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { aRace, aResult } from '../../test/raceHistory'
@@ -8,11 +9,11 @@ import { SLOW } from '../../test/slow'
 configure({ asyncUtilTimeout: SLOW / 4 })
 
 /**
- * THE WAY BACK TO THE ONE RUNNING OUR MEMBERS CAME TO, on the page of a race still ahead that has no „Klub lojalnosti" whose
- * years would lead there (owner, 01.01.2027: „Kreni sa vezama između trka").
+ * THE WAY BACK TO THE RUNNING BEFORE, on the page of a race still ahead that has no „Klub lojalnosti" whose years would lead
+ * there (owner, 01.01.2027: „Kreni sa vezama između trka"). Only to the one running with results, and only while no running
+ * without them stands between it and this one (owner, 01.01.2027: „Kreni").
  *
- * The chain behind the event of the page is 2023, 2025 and 2026, so neither the oldest of them, nor the last, nor the one it
- * was copied from is the one with a result by itself: that is what each case says.
+ * The chain behind the event of the page is 2023, 2025 and 2026.
  */
 const BEHIND = [2023, 2025, 2026].map((year, at) =>
   anEvent({
@@ -35,24 +36,64 @@ const open = (results: Result[], more: Partial<Parameters<typeof openEvent>[0]> 
 
 const lines = () => screen.queryAllByText(/^(Prethodno izdanje|Previous edition):/)
 
+/** A further running of the chain, which nobody of ours ran. */
+const another = (id: number, date: string) => anEvent({ id, slug: `nasa-trka-${String(id)}`, date, copiedFrom: 2026 })
+
+/* A line that is not there is asked only once what it is drawn from is in hand. */
+const read = () =>
+  act(() => Promise.all([loadResource(ONE_EVENTS_DOOR, undefined, THIS.slug), loadResource('competitors')]))
+
 describe('the line about the running before', () => {
   it.each([
-    ['sr', 2023, 'Prethodno izdanje: 12. april 2023.', '12. april 2023.'],
-    ['sr', 2025, 'Prethodno izdanje: 13. april 2025.', '13. april 2025.'],
-    ['en', 2026, 'Previous edition: 14 April 2026', '14 April 2026'],
-  ] as const)('in %s leads to the one with a result, of %i, once', async (locale, year, said, day) => {
-    await open(ranIn(year), { locale })
+    ['sr', 'Prethodno izdanje: 14. april 2026.', '14. april 2026.'],
+    ['en', 'Previous edition: 14 April 2026', '14 April 2026'],
+  ] as const)('in %s leads to the last running where that is the one with a result, once', async (locale, said, day) => {
+    await open(ranIn(2026), { locale })
     await waitFor(() => expect(lines()).toHaveLength(1))
 
     expect(lines()[0]).toHaveTextContent(said)
     expect(within(screen.getByRole('main')).getByRole('link', { name: day })).toHaveAttribute(
       'href',
-      `/${locale}/kalendar/nasa-trka-${String(year)}`,
+      `/${locale}/kalendar/nasa-trka-2026`,
     )
   }, SLOW)
 
+  it.each([
+    ['a running already past without results stands after it', ranIn(2025), []],
+    ['two runnings without results stand after it', ranIn(2023), []],
+    ['a running still ahead of the day without results stands after it', ranIn(2026), [another(30, '2027-03-07')]],
+    ['another running on the day of this race has no results', ranIn(2026), [another(30, THIS.date)]],
+  ])('is not there where %s', async (_, results, more) => {
+    await open(results, { events: [...BEHIND, ...more] })
+    await read()
+
+    expect(lines()).toEqual([])
+  }, SLOW)
+
+  it.each([
+    ['a running after this race', another(30, '2027-09-05')],
+    /* Not a newer one, and the server puts it after the one with the result, by its key. */
+    ['a second running on the day of the one with a result', another(30, '2026-04-14')],
+  ])('stays beside %s, without results', async (_, more) => {
+    await open(ranIn(2026), { events: [...BEHIND, more] })
+    await read()
+
+    expect(lines()).toHaveLength(1)
+    expect(lines()[0]).toHaveTextContent('14. april 2026.')
+  }, SLOW)
+
+  it('does not name the race itself on its second day, when only its first has results', async () => {
+    const dayTwo = aRace(101, THIS, { date: '2027-04-19' })
+
+    await open([runOn(THIS)], { races: [...RACES, dayTwo], today: dayTwo.date })
+    await read()
+
+    expect(screen.getByRole('region', { name: 'Koliko bodova očekuješ?' })).toBeVisible()
+    expect(lines()).toEqual([])
+  }, SLOW)
+
   it('is there on the day of the race as well', async () => {
-    await open(ranIn(2025), { today: THIS.date })
+    await open(ranIn(2026), { today: THIS.date })
 
     await waitFor(() => expect(lines()).toHaveLength(1))
   }, SLOW)
@@ -72,14 +113,14 @@ describe('the line about the running before', () => {
   }, SLOW)
 
   it('is not there where the runnings cannot be read, which is said once', async () => {
-    await open(ranIn(2025), { editions: () => new Response(null, { status: 404 }) })
+    await open(ranIn(2026), { editions: () => new Response(null, { status: 404 }) })
 
     expect(await screen.findByText('Ranija izdanja se ne mogu učitati.')).toBeVisible()
     expect(lines()).toEqual([])
   }, SLOW)
 
   it('is not there once the race has been run', async () => {
-    await open(ranIn(2025), { today: '2027-05-01' })
+    await open(ranIn(2026), { today: '2027-05-01' })
     await screen.findByText('Sa ovog događaja nema unetih rezultata.')
 
     expect(lines()).toEqual([])

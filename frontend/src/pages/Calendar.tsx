@@ -80,7 +80,10 @@ function IntoThePhone() {
 }
 
 /** A month of this screen as an address. The steps are links and not buttons so that a search engine, which follows nothing
- *  but addresses, walks the months as a reader does (owner, 01.01.2027: „Kreni sa vezama između trka"). */
+ *  but addresses, walks the months as a reader does (owner, 01.01.2027: „Kreni sa vezama između trka").
+ *
+ *  None of them is draggable: a browser takes a press that slides a few pixels for the drag of a link and gives no click,
+ *  where the buttons these were changed the month. */
 const addressOf = (month: string) => `?mesec=${month}`
 
 /**
@@ -98,6 +101,7 @@ function Following({ month, rel, arrow }: { month: string; rel?: string; arrow: 
   return (
     <Link
       className="calendar__following"
+      draggable={false}
       to={addressOf(month)}
       rel={rel}
       onClick={(pressed) => {
@@ -167,6 +171,7 @@ export function Calendar() {
                 {/* `preventScrollReset`, as `useFilterParams` says it: another month is not an arrival. */}
                 <Link
                   className="calendar__step"
+                  draggable={false}
                   aria-label={t('calendar.previousMonth')}
                   to={addressOf(previous)}
                   rel={relOf(previous)}
@@ -177,6 +182,7 @@ export function Calendar() {
                 <Link
                   ref={nextStep}
                   className="calendar__step"
+                  draggable={false}
                   aria-label={t('calendar.nextMonth')}
                   to={addressOf(following)}
                   rel={relOf(following)}
