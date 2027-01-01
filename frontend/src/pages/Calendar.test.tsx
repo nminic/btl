@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { first, htmlElement, must } from '../test/at'
 import { moderatorWith, renderAt } from '../test/render'
 import { setupUser } from '../test/user'
@@ -26,22 +26,66 @@ describe('Calendar', () => {
        get in the buttons themselves. */
     renderAt('/sr/kalendar?mesec=2027-05')
 
-    expect(await screen.findByRole('button', { name: 'Prethodni mesec' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Sledeći mesec' })).toBeVisible()
+    expect(await screen.findByRole('link', { name: 'Prethodni mesec' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Sledeći mesec' })).toBeVisible()
+  })
+
+  it('has a month of its own as the address of each step, over the end of a year too, and keeps nothing else of the query', async () => {
+    /* What a search engine follows, and it follows nothing but addresses. */
+    renderAt('/sr/kalendar?mesec=2026-12&drugo=1')
+
+    expect(await screen.findByRole('link', { name: 'Prethodni mesec' })).toHaveAttribute('href', '/sr/kalendar?mesec=2026-11')
+    expect(screen.getByRole('link', { name: 'Sledeći mesec' })).toHaveAttribute('href', '/sr/kalendar?mesec=2027-01')
+    expect(screen.getByRole('button', { name: 'Danas' })).toBeVisible()
+  })
+
+  it.each([
+    /* The sample begins in May 2010 and ends in December 2027. */
+    ['2010-05', 'nofollow', null],
+    ['2010-06', null, null],
+    ['2010-04', 'nofollow', null],
+    ['2010-03', 'nofollow', 'nofollow'],
+    ['2027-11', null, null],
+    ['2027-12', null, 'nofollow'],
+    ['2028-01', null, 'nofollow'],
+    ['2028-02', 'nofollow', 'nofollow'],
+  ])('tells a search engine on %s where the calendar ends', async (month, back, forward) => {
+    renderAt(`/sr/kalendar?mesec=${month}`)
+
+    const previous = await screen.findByRole('link', { name: 'Prethodni mesec' })
+
+    expect(previous.getAttribute('rel')).toBe(back)
+    expect(screen.getByRole('link', { name: 'Sledeći mesec' }).getAttribute('rel')).toBe(forward)
+  })
+
+  it.each(['Prethodni mesec', 'Sledeći mesec'])('keeps the page and the keyboard where they are on „%s", and Back is the month before it', async (step) => {
+    const user = setupUser()
+    const { router } = renderAt('/sr/kalendar?mesec=2027-05')
+    const link = await screen.findByRole('link', { name: step })
+
+    vi.mocked(window.scrollTo).mockClear()
+    await user.click(link)
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2 })).not.toHaveTextContent('maj 2027.'))
+
+    expect(screen.getByRole('link', { name: step })).toHaveFocus()
+    expect(window.scrollTo).not.toHaveBeenCalled()
+
+    await act(() => router.navigate(-1))
+    expect(screen.getByRole('heading', { level: 2, name: 'maj 2027.' })).toBeVisible()
   })
 
   it('walks to the previous and the next month', async () => {
     const user = setupUser()
     renderAt('/sr/kalendar?mesec=2027-05')
 
-    await user.click(await screen.findByRole('button', { name: 'Sledeći mesec' }))
+    await user.click(await screen.findByRole('link', { name: 'Sledeći mesec' }))
     expect(screen.getByRole('heading', { level: 2, name: 'jun 2027.' })).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Prethodni mesec' }))
+    await user.click(screen.getByRole('link', { name: 'Prethodni mesec' }))
     expect(screen.getByRole('heading', { level: 2, name: 'maj 2027.' })).toBeVisible()
 
     // December to January has to roll the year over, not the month number.
-    await user.click(screen.getByRole('button', { name: 'Prethodni mesec' }))
+    await user.click(screen.getByRole('link', { name: 'Prethodni mesec' }))
     expect(screen.getByRole('heading', { level: 2, name: 'april 2027.' })).toBeVisible()
   })
 

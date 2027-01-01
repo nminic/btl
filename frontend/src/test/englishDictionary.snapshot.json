@@ -1017,6 +1017,7 @@
           "few": "{count} times",
           "other": "{count} times"
         },
+        "edition": "{race}, {when}",
         "going": "Going",
         "goes": "going"
       },
@@ -1043,6 +1044,7 @@
       "all": "All",
       "pointsShort": "pts",
       "figures": "Time and points",
+      "previous": "Previous edition:",
       "unreadable": "The earlier editions cannot be read."
     }
   },

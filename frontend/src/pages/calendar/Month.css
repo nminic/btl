@@ -609,6 +609,7 @@
   color: var(--text);
   font: inherit;
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
   transition: background var(--fast);
 }

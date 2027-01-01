@@ -58,7 +58,14 @@ const draw = (
 const club = () => screen.getByRole('table', { name: 'Klub lojalnosti' })
 const heard = (cell: Element) => cell.querySelector('.visually-hidden')?.textContent ?? ''
 const rowOf = (name: string) => must(within(club()).getByRole('rowheader', { name }).closest('tr'), 'a row')
-const headsHeard = () => within(club()).getAllByRole('columnheader').map(heard)
+/** What a column is called, which is read out before every cell under it. */
+const calledOf = (head: Element) => head.getAttribute('aria-label') ?? heard(head)
+const headsHeard = () => within(club()).getAllByRole('columnheader').map(calledOf)
+/** The ways out of the heads of the columns: what each is called, what is seen of it, and where it leads. */
+const yearsLead = () =>
+  within(must(within(club()).getAllByRole('rowgroup')[0], 'the head of the table'))
+    .queryAllByRole('link')
+    .map((one) => [heard(one), one.querySelector('[aria-hidden]')?.textContent, one.getAttribute('href')])
 
 describe('the loyalty club', () => {
   it('has a row for everybody who ever came and a column for every running anybody came to', () => {
@@ -110,7 +117,7 @@ describe('the loyalty club', () => {
     expect(club().querySelectorAll('.club__here')).toHaveLength(1)
     expect(rowOf('Ime000003 Petrović').querySelector('.ran-face--me')).not.toBeNull()
     expect(club().querySelectorAll('.ran-face--me')).toHaveLength(1)
-    expect(within(club()).getAllByRole('link').map((one) => one.textContent)).toEqual([
+    expect(within(must(within(club()).getAllByRole('rowgroup')[1], 'the rows')).getAllByRole('link').map((one) => one.textContent)).toEqual([
       'Ime000002 Petrović',
       'Ime000003 Petrović',
     ])
@@ -150,7 +157,12 @@ describe('the loyalty club', () => {
     const [, before, ...years] = within(table).getAllByRole('columnheader')
 
     expect(before).toHaveTextContent(earlier)
-    expect(years.map((one) => one.textContent)).toEqual(['’222022', '’232023', '’242024', '’252025'])
+    expect(years.map((one) => [one.querySelector('[aria-hidden]')?.textContent, calledOf(one)])).toEqual([
+      ['’22', '2022'],
+      ['’23', '2023'],
+      ['’24', '2024'],
+      ['’25', '2025'],
+    ])
 
     const [most, less] = within(table).getAllByRole('row').slice(1)
 
@@ -174,12 +186,41 @@ describe('the loyalty club', () => {
     expect(within(club()).getAllByRole('columnheader')[1]?.textContent).toContain('apr 2020')
   })
 
+  it.each(['sr', 'en'] as const)('leads from every year but the one of the page to that running, by the name it had then, in %s', (locale) => {
+    const [first, ...rest] = FOUR
+
+    draw([{ ...must(first, 'the first'), name: 'Staro ime' }, ...rest], { locale })
+
+    expect(
+      within(must(screen.getAllByRole('rowgroup')[0], 'the head of the table'))
+        .getAllByRole('link')
+        .map((one) => [one.textContent, one.getAttribute('href')]),
+    ).toEqual([
+      ['2020Staro ime, 2020', `/${locale}/kalendar/trka-1`],
+      ['2023Bokeški maraton, 2023', `/${locale}/kalendar/trka-4`],
+    ])
+    expect(screen.getByRole('link', { name: 'Staro ime, 2020' })).toBeVisible()
+  })
+
+  it('leads from two runnings of one year each to its own, and says the day', () => {
+    const spring = must(runnings([['1']])[0], 'a running')
+
+    draw([spring, { ...spring, id: 9, slug: 'trka-9', date: '2020-10-12' }])
+
+    expect(yearsLead()).toEqual([
+      ['Bokeški maraton, 12. april 2020.', 'apr 2020', '/sr/kalendar/trka-1'],
+      ['Bokeški maraton, 12. oktobar 2020.', 'okt 2020', '/sr/kalendar/trka-9'],
+    ])
+  })
+
   it('before the race has a column of who is going, without the running of the page itself among the runs', () => {
     const ahead = aRunning(anEvent(9, '2024-04-12'), [], [])
 
     draw(FOUR, { going: { edition: ahead, members: new Set(['000003', '000099']) } })
 
     expect(headsHeard()).toEqual(['Član', '2020', '2022', '2023', '2024'])
+    /* The column of who is going is the page the reader is on. */
+    expect(yearsLead().map(([, seen]) => seen)).toEqual(['2020', '2023'])
     expect(must(within(club()).getAllByRole('columnheader').at(-1), 'the last')).toHaveClass('club__here')
     expect([...rowOf('Ime000003 Petrović').querySelectorAll('td')].map(heard).at(-1)).toBe('ide')
     expect([...rowOf('Ime000002 Petrović').querySelectorAll('td')].map(heard).at(-1)).toBe('')

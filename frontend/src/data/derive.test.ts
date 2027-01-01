@@ -11,6 +11,7 @@ import {
   eventsOnDay,
   monthDrawing,
   monthGrid,
+  isWithinTheCalendar,
   monthsWithEvents,
   bestOfficialSeason,
   bestSingleRaces,
@@ -391,6 +392,25 @@ describe('calendar helpers', () => {
 
   it('lists the months that hold something, oldest first', () => {
     expect(monthsWithEvents(events)).toEqual(['2027-03', '2027-04'])
+  })
+
+  /* The first and the last month are inside, an empty month between two of them is too, and a race can run past the last
+     day an event is entered on. */
+  it.each([
+    ['2027-02', false],
+    ['2027-03', true],
+    ['2027-04', true],
+    ['2027-05', true],
+    ['2027-06', true],
+    ['2027-07', false],
+    ['2026-12', false],
+    ['2028-01', false],
+  ])('the calendar reaches to %s: %s', (month, within) => {
+    expect(isWithinTheCalendar(month, events, [{ date: '2027-06-01' }])).toBe(within)
+  })
+
+  it('a calendar with nothing in it reaches nowhere', () => {
+    expect(isWithinTheCalendar('2027-03', [], [])).toBe(false)
   })
 })
 

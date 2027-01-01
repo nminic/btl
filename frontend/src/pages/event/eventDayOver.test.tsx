@@ -62,7 +62,11 @@ const open = (more: Partial<Parameters<typeof openEvent>[0]> = {}) =>
 const head = () => must(screen.getByRole('heading', { level: 1 }).closest('header'), 'the head')
 const figure = () => head().querySelector('.event-count')?.textContent ?? null
 const club = () => screen.findByRole('table', { name: 'Klub lojalnosti' })
-const columns = async () => within(await club()).getAllByRole('columnheader').map((one) => one.querySelector('.visually-hidden')?.textContent)
+/** What each column is called: the year alone, also where the year leads to that running. */
+const columns = async () =>
+  within(await club())
+    .getAllByRole('columnheader')
+    .map((one) => one.getAttribute('aria-label') ?? one.querySelector('.visually-hidden')?.textContent)
 const cellsOf = async (name: RegExp) =>
   [...must(within(await club()).getByRole('rowheader', { name }).closest('tr'), 'a row').querySelectorAll('td')].map(
     (one) => one.querySelector('.visually-hidden')?.textContent ?? '',

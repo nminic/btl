@@ -1,5 +1,6 @@
 import '../../styles/table.css'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import type { Edition } from '../../data/servedEditions'
 import { formatDate, formatShortMonth } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
@@ -84,9 +85,13 @@ export function LoyaltyClub({
               </th>
               {before.length > 0 && <th scope="col">{t('event.after.club.earlier')}</th>}
               {columns.map((edition) => (
-                <Year key={edition.id} {...yearOnTop(edition, shown, short, locale)} here={edition.id === here} />
+                <Year
+                  key={edition.id}
+                  {...yearOnTop(edition, shown, short, locale)}
+                  edition={edition.id === here ? undefined : edition}
+                />
               ))}
-              {apart !== undefined && <Year {...yearOnTop(apart, shown, short, locale)} here />}
+              {apart !== undefined && <Year {...yearOnTop(apart, shown, short, locale)} />}
             </tr>
           </thead>
           <tbody>
@@ -158,11 +163,32 @@ function Goes() {
   )
 }
 
-function Year({ seen, heard, here }: { seen: string; heard: string; here: boolean }) {
+/**
+ * The head of a column: the year, and the way to the page of that running (owner, 01.01.2027: „Kreni sa vezama između trka").
+ *
+ * The link says the race and the year, since a year alone does not say where it leads. The column goes on being called by
+ * the year alone, because its name is read out again before every cell under it.
+ *
+ * @param edition the running it leads to, and nothing for the column of the page the reader is on
+ */
+function Year({ seen, heard, edition }: { seen: string; heard: string; edition?: Edition }) {
+  const { locale, t } = useI18n()
+
+  if (edition === undefined) {
+    return (
+      <th scope="col" className="club__here">
+        <span aria-hidden="true">{seen}</span>
+        <span className="visually-hidden">{heard}</span>
+      </th>
+    )
+  }
+
   return (
-    <th scope="col" className={here ? 'club__here' : undefined}>
-      <span aria-hidden="true">{seen}</span>
-      <span className="visually-hidden">{heard}</span>
+    <th scope="col" aria-label={heard}>
+      <Link className="club__year" to={`/${locale}/kalendar/${edition.slug}`}>
+        <span aria-hidden="true">{seen}</span>
+        <span className="visually-hidden">{t('event.after.club.edition', { race: edition.name, when: heard })}</span>
+      </Link>
     </th>
   )
 }

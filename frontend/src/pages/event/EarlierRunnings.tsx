@@ -1,8 +1,10 @@
+import { Link } from 'react-router'
 import { Unreadable } from '../../components/Unreadable'
 import { combinePair, settled, useCompetitors, type FailedRead } from '../../data/useResource'
 import { useEditions, type Edition } from '../../data/servedEditions'
 import { goingTo } from '../../data/going'
 import type { BtlEvent, Race } from '../../data/types'
+import { formatDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import type { Going } from './GoingToEvent'
@@ -71,9 +73,23 @@ export function PastUnreadable({ failed }: { failed: FailedRead }) {
   )
 }
 
+/** The way to the one running our members came to, where there is no club whose years would lead there (owner, 01.01.2027:
+ *  „Kreni sa vezama između trka"). */
+function PreviousEdition({ edition }: { edition: Edition }) {
+  const { locale, t } = useI18n()
+
+  return (
+    <p className="event-page__note">
+      {t('event.after.previous')}{' '}
+      <Link to={`/${locale}/kalendar/${edition.slug}`}>{formatDate(edition.date, locale)}</Link>
+    </p>
+  )
+}
+
 /**
  * THE SAME TWO BOXES BEFORE THE RACE AND ON ITS DAYS, where the page reads nothing of the results itself. Nothing at all
  * until they are read: the page is whole without them, and a box held open for them would be a hole that sometimes closes.
+ * Where the race has one running behind it and so no boxes, one line leads to that running, under the others.
  *
  * @param going who is going, where this reader is shown them (`GoingToEvent.tsx`): the column stands once somebody is
  */
@@ -103,6 +119,13 @@ export function EarlierRunnings({
   }
 
   const ran = editions.data.filter((one) => one.date <= event.date && (one.id !== event.id || one.results.length > 0))
+
+  if (!hasAPast(ran)) {
+    const only = ran.find((one) => one.id !== event.id && one.results.length > 0)
+
+    return place === 'under' && only !== undefined ? <PreviousEdition edition={only} /> : null
+  }
+
   const itself = editions.data.find((one) => one.id === event.id)
   const attendance = going?.state.status === 'ready' ? going.state.data[0] : []
   const members = new Set(

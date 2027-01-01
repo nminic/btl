@@ -23,6 +23,10 @@ import { join } from 'node:path'
  * `preventScrollReset` would be the fault. The rule this file holds is about a control that filters the screen it
  * is already on, and none of the four is one. The sentence here used to say
  * „nothing does today", which stopped being true and said nothing about it.
+ *
+ * THE STEPS OF THE CALENDAR ARE THE EXCEPTION, 01.01.2027: three links that change the month of the screen they are on,
+ * because a search engine follows nothing but addresses. Each says `preventScrollReset` itself, and that is held by what
+ * they do rather than by this sweep (`pages/Calendar.test.tsx`, `pages/calendar/month.test.tsx`).
  */
 
 const SRC = join(process.cwd(), 'src')

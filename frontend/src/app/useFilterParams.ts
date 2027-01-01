@@ -25,7 +25,9 @@ import { useSearchParams, type SetURLSearchParams } from 'react-router'
  * Every screen that writes a filter goes through here, and a test reads the
  * source to say so (src/app/filterParams.test.ts): one call to `useSearchParams`
  * left outside is one control that still jumps, and it is not visible from
- * anywhere except the screen it is on.
+ * anywhere except the screen it is on. The steps of the calendar are links since
+ * 01.01.2027, for a search engine to follow, and say the same themselves
+ * (`pages/Calendar.tsx`).
  */
 export function useFilterParams(): [URLSearchParams, SetURLSearchParams] {
   const [params, setParams] = useSearchParams()

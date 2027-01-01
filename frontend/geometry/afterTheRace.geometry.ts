@@ -344,6 +344,41 @@ for (const at of WIDTHS) {
 }
 
 for (const at of WIDTHS) {
+  test(`a year of the club that leads to its running is enough for a finger and looks as the year of the page does, ${label(at)}`, async ({ open }) => {
+    /* The page of the year before, so the last column, whose cell has no padding on its outer side, is a link. */
+    const { page } = await open(at, '/sr/kalendar/nasa-trka-2026', '.club__year', answers(9, ME))
+    const years = await page.locator('.club thead').evaluate((head) => {
+      const here = head.querySelector('.club__here')
+      const edge = head.closest('table')?.getBoundingClientRect().right ?? Number.NaN
+
+      return [...head.querySelectorAll('.club__year')].map((one) => {
+        const box = one.getBoundingClientRect()
+        const cell = one.parentElement?.getBoundingClientRect()
+
+        return {
+          width: box.width,
+          height: box.height,
+          out: box.right - edge,
+          fills: box.width - (cell?.width ?? Number.NaN),
+          line: getComputedStyle(one).textDecorationLine,
+          as: here === null ? null : [one, here].map((of) => getComputedStyle(of).fontSize + getComputedStyle(of).fontWeight),
+        }
+      })
+    })
+
+    expect(years).toHaveLength(2)
+
+    for (const one of years) {
+      expect(Math.min(one.width, one.height), 'WCAG 2.2 SC 2.5.8').toBeGreaterThanOrEqual(24)
+      expect(one.out, 'past the table it stands in').toBeLessThanOrEqual(SLACK)
+      expect(Math.abs(one.fills), 'as wide as its column').toBeLessThanOrEqual(SLACK)
+      expect(one.line).toBe('none')
+      expect(new Set(one.as).size).toBe(1)
+    }
+  })
+}
+
+for (const at of WIDTHS) {
   test(`what a deletion has not yet said takes no room between the boxes, ${label(at)}`, async ({ open }) => {
     const { page } = await open(at, PATH, '.only-run', answers(1, '000001'))
     const read = await page.locator('.event-page__stack').evaluate((stack) => {

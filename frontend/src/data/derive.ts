@@ -1068,6 +1068,21 @@ export function monthsWithEvents(events: BtlEvent[]): string[] {
 }
 
 /**
+ * Whether the calendar has anything in this month or on both sides of it. The months go on for ever in both directions and
+ * the steps of the calendar are links, so this is what tells a search engine where there is nothing more to follow
+ * (`pages/Calendar.tsx`). The days of the races are asked as well: an event entered on 31 December may run into January.
+ */
+export function isWithinTheCalendar(
+  month: string,
+  events: readonly Pick<BtlEvent, 'date'>[],
+  races: readonly Pick<Race, 'date'>[],
+): boolean {
+  const months = [...events, ...races].map((one) => one.date.slice(0, 7))
+
+  return months.some((one) => one <= month) && months.some((one) => one >= month)
+}
+
+/**
  * Which month the calendar opens on: the first month from today onwards that
  * holds an event, or the last month there is if the season is over. Opening on
  * an empty month is the worst of the three.
