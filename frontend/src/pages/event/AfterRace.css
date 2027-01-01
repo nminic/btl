@@ -654,6 +654,31 @@
   color: var(--white);
 }
 
+/* A YEAR IS THE WAY TO THAT RUNNING, and looks at rest as the year of the page does. It fills its cell, over the padding and
+   back in by as much, so there is enough of it for a finger (WCAG 2.2 SC 2.5.8) and no column is any wider for it. */
+.club__year {
+  display: block;
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-4));
+  padding: var(--space-6) var(--space-4);
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The last cell has no padding on that side, and a link past it would be cut by the box the table scrolls in. */
+.club th:last-child > .club__year {
+  margin-inline-end: 0;
+  padding-inline-end: 0;
+}
+
+.club__year:hover {
+  text-decoration: underline;
+}
+
+/* Inward, since the box the table scrolls in cuts what stands out of it. */
+.club__year:focus-visible {
+  outline-offset: -2px;
+}
+
 .club tbody th {
   inline-size: 40%;
   text-align: start;

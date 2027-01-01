@@ -38,6 +38,7 @@
   line-height: 1;
   padding: 0;
   color: var(--text);
+  text-decoration: none;
   background: var(--surface);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-8);

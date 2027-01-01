@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { useRef, useState, type RefObject } from 'react'
+import { Link, useLinkClickHandler, useLocation } from 'react-router'
 import { PHONE_CALENDAR_ON } from '../app/phoneCalendarSwitch'
 import { PHONE_CALENDAR_ADDRESS } from '../app/routes'
 import { useToday } from '../clock/useClock'
 import { DeletionSaid } from './admin/DeletionSaid'
 import { Resource } from '../components/Resource'
-import { defaultMonth, monthFrom, shiftMonth } from '../data/derive'
+import { defaultMonth, isWithinTheCalendar, monthFrom, shiftMonth } from '../data/derive'
 import { combinePair, useEvents, useRaces } from '../data/useResource'
 import { formatMonth } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
@@ -31,7 +31,7 @@ import { useSession } from '../session/useSession'
  *
  * A path is centred because it is drawn centred, in the same shape and the same
  * stroke as the caret in the header (src/app/LanguageMenu.tsx). It carries no
- * name: the button around it has one, and a symbol is a drawing rather than a
+ * name: the link around it has one, and a symbol is a drawing rather than a
  * label.
  */
 function Chevron({ back = false }: { back?: boolean }) {
@@ -79,6 +79,45 @@ function IntoThePhone() {
   )
 }
 
+/** A month of this screen as an address. The steps are links and not buttons so that a search engine, which follows nothing
+ *  but addresses, walks the months as a reader does (owner, 01.01.2027: „Kreni sa vezama između trka"). */
+const addressOf = (month: string) => `?mesec=${month}`
+
+/**
+ * THE WAY ON AT THE END OF THE LIST, so nobody scrolls back up for it; the reader is taken to the top of the next month and
+ * stands on its arrow.
+ *
+ * The router's own handler goes first, and is not left to the link. It writes down how far down the page stood, so it has
+ * to do that before the page is moved, or Back would come to the top of the month and not to where it was left. And it says
+ * whose press this is: one with Ctrl, Cmd, Shift or Alt is the browser's, opens elsewhere and moves nothing here.
+ */
+function Following({ month, rel, arrow }: { month: string; rel?: string; arrow: RefObject<HTMLAnchorElement | null> }) {
+  const { locale, t } = useI18n()
+  const follow = useLinkClickHandler(addressOf(month), { preventScrollReset: true })
+
+  return (
+    <Link
+      className="calendar__following"
+      to={addressOf(month)}
+      rel={rel}
+      onClick={(pressed) => {
+        follow(pressed)
+
+        if (pressed.defaultPrevented) {
+          window.scrollTo(0, 0)
+          arrow.current?.focus({ preventScroll: true })
+        }
+      }}
+    >
+      <span>
+        <span className="visually-hidden">{t('calendar.nextMonth')},</span>{' '}
+        <span className="calendar__following-month">{formatMonth(month, locale)}</span>
+      </span>
+      <Chevron />
+    </Link>
+  )
+}
+
 export function Calendar() {
   const { locale, t } = useI18n()
   const { signedIn } = useSession()
@@ -86,7 +125,7 @@ export function Calendar() {
   const state = combinePair(useEvents(), useRaces())
   const today = useToday()
   const agenda = useAgenda()
-  const nextStep = useRef<HTMLButtonElement>(null)
+  const nextStep = useRef<HTMLAnchorElement>(null)
   const arrived = useLocation().state
   const [said, setSaid] = useState(() => (eventWasDeleted(arrived) ? t('admin.eventGone') : ''))
 
@@ -105,7 +144,10 @@ export function Calendar() {
       <Resource state={state}>
         {([events, races]) => {
           const month = monthFrom(params.get('mesec'), defaultMonth(events, today))
+          const previous = shiftMonth(month, -1)
           const following = shiftMonth(month, 1)
+          /* A reader may step on for ever; a search engine is told where the calendar ends. */
+          const relOf = (one: string) => (isWithinTheCalendar(one, events, races) ? undefined : 'nofollow')
           const Month = agenda ? MonthAgenda : MonthGrid
 
           return (
@@ -122,23 +164,26 @@ export function Calendar() {
                   label. */}
               <div className="calendar__bar rankings__head-tool">
                 <h2 className="calendar__month" aria-live="polite">{formatMonth(month, locale)}</h2>
-                <button
-                  type="button"
+                {/* `preventScrollReset`, as `useFilterParams` says it: another month is not an arrival. */}
+                <Link
                   className="calendar__step"
                   aria-label={t('calendar.previousMonth')}
-                  onClick={() => setParams({ mesec: shiftMonth(month, -1) })}
+                  to={addressOf(previous)}
+                  rel={relOf(previous)}
+                  preventScrollReset
                 >
                   <Chevron back />
-                </button>
-                <button
-                  type="button"
+                </Link>
+                <Link
                   ref={nextStep}
                   className="calendar__step"
                   aria-label={t('calendar.nextMonth')}
-                  onClick={() => setParams({ mesec: following })}
+                  to={addressOf(following)}
+                  rel={relOf(following)}
+                  preventScrollReset
                 >
                   <Chevron />
-                </button>
+                </Link>
                 <button
                   type="button"
                   className="calendar__today"
@@ -164,25 +209,7 @@ export function Calendar() {
               {/* By the month, so a box opened over one month never stands over the next. */}
               <Month key={month} month={month} today={today} events={events} races={races} />
 
-              {/* At the end of the list the way on, so nobody scrolls back up for it; the reader is taken to the top of the
-                  next month and stands on its arrow. */}
-              {agenda && (
-                <button
-                  type="button"
-                  className="calendar__following"
-                  onClick={() => {
-                    setParams({ mesec: following })
-                    window.scrollTo(0, 0)
-                    nextStep.current?.focus({ preventScroll: true })
-                  }}
-                >
-                  <span>
-                    <span className="visually-hidden">{t('calendar.nextMonth')},</span>{' '}
-                    <span className="calendar__following-month">{formatMonth(following, locale)}</span>
-                  </span>
-                  <Chevron />
-                </button>
-              )}
+              {agenda && <Following month={following} rel={relOf(following)} arrow={nextStep} />}
 
               <LengthLegend month />
             </>

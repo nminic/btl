@@ -1017,6 +1017,7 @@
           "few": "{count} puta",
           "other": "{count} puta"
         },
+        "edition": "{race}, {when}",
         "going": "Ide",
         "goes": "ide"
       },
@@ -1043,6 +1044,7 @@
       "all": "Sve",
       "pointsShort": "bod.",
       "figures": "Vreme i bodovi",
+      "previous": "Prethodno izdanje:",
       "unreadable": "Ranija izdanja se ne mogu učitati."
     }
   },

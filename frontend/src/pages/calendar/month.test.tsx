@@ -654,20 +654,75 @@ describe('the list of days, where seven columns do not fit', () => {
     onATelephone()
 
     const user = setupUser()
+    const { router } = await july([WEEKEND, EARLY], RACES)
+    const on = screen.getByRole('link', { name: 'Sledeći mesec, avgust 2027.' })
 
-    await july([WEEKEND, EARLY], RACES)
-    vi.mocked(window.scrollTo).mockClear()
-    await user.click(screen.getByRole('button', { name: 'Sledeći mesec, avgust 2027.' }))
+    expect(on).toHaveAttribute('href', '/sr/kalendar?mesec=2027-08')
+
+    /* How far down the page stands, until it is moved. */
+    let stands = 700
+
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => stands)
+    vi.mocked(window.scrollTo).mockReset().mockImplementation(() => {
+      stands = 0
+    })
+    await user.click(on)
 
     expect(screen.getByRole('heading', { level: 2, name: 'avgust 2027.' })).toBeVisible()
-    expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
-    expect(screen.getByRole('button', { name: 'Sledeći mesec' })).toHaveFocus()
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[0, 0]])
+    expect(screen.getByRole('link', { name: 'Sledeći mesec' })).toHaveFocus()
+
+    /* And Back is the month it was pressed in, at the place it was pressed at. */
+    await act(() => router.navigate(-1))
+    expect(screen.getByRole('heading', { level: 2, name: 'jul 2027.' })).toBeVisible()
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 700)
+  })
+
+  it.each(['ctrlKey', 'metaKey', 'shiftKey', 'altKey'])('moves nothing here on a press with %s, which opens the month elsewhere', async (held) => {
+    onATelephone()
+
+    const { router } = await july([WEEKEND, EARLY], RACES)
+    const on = screen.getByRole('link', { name: 'Sledeći mesec, avgust 2027.' })
+
+    vi.mocked(window.scrollTo).mockClear()
+    on.focus()
+
+    /* Not taken from the browser, whose it is; stopped at the window, since jsdom has nowhere to open it. */
+    const left = vi.fn((pressed: Event) => {
+      const taken = pressed.defaultPrevented
+
+      pressed.preventDefault()
+
+      return taken
+    })
+
+    window.addEventListener('click', left, { once: true })
+    fireEvent.click(on, { [held]: true })
+
+    expect(left).toHaveReturnedWith(false)
+    expect(window.scrollTo).not.toHaveBeenCalled()
+    expect(on).toHaveFocus()
+    expect(router.state.location.search).toBe('?mesec=2027-07')
+  })
+
+  it('tells a search engine where the calendar ends at the end of the list too', async () => {
+    onATelephone()
+    await july([WEEKEND, EARLY], RACES)
+
+    expect(screen.getByRole('link', { name: /^Sledeći mesec, / })).toHaveAttribute('rel', 'nofollow')
+  })
+
+  it('and not before it ends', async () => {
+    onATelephone()
+    await july([WEEKEND, anEvent(9, 'Avgustovska', '2027-08-01')], RACES)
+
+    expect(screen.getByRole('link', { name: /^Sledeći mesec, / })).not.toHaveAttribute('rel')
   })
 
   it('is what a reader of large letters gets, however wide his window is, and the grid is there without them', async () => {
     await july([WEEKEND, EARLY], RACES)
     expect(document.querySelectorAll('.day')).toHaveLength(31)
-    expect(screen.queryByRole('button', { name: /^Sledeći mesec, / })).toBeNull()
+    expect(screen.queryByRole('link', { name: /^Sledeći mesec, / })).toBeNull()
 
     act(() => {
       document.documentElement.style.fontSize = '32px'
